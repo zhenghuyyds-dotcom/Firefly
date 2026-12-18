@@ -12,7 +12,7 @@ export const POST: APIRoute = async ({ request, url }) => {
 		const user = await getSessionUser(DB, request);
 		if (!user) throw new AppError(401, "登录状态已过期，请重新登录后再保存。");
 		const body = await readJsonBody(request);
-		const entry = await createEntry(DB, body);
+		const entry = await createEntry(DB, user.id, body);
 		return jsonResponse({ ok: true, entry }, 201);
 	} catch (error) {
 		return errorResponse(error);

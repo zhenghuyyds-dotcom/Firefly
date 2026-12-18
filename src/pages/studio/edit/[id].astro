@@ -4,7 +4,7 @@ import NotFoundPage from "@/components/NotFoundPage.astro";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
-import { getEntryByPublicId, isValidPublicId } from "@/lib/entries";
+import { getOwnedEntry, isValidPublicId } from "@/lib/entries";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
@@ -14,7 +14,7 @@ if (!user) {
 	return Astro.redirect(`/login?next=${encodeURIComponent(`/studio/edit/${id ?? ""}`)}`);
 }
 
-const entry = id && isValidPublicId(id) ? await getEntryByPublicId(DB, id, { includePrivate: true }) : null;
+const entry = id && isValidPublicId(id) ? await getOwnedEntry(DB, id, user.id) : null;
 if (!entry) {
 	Astro.response.status = 404;
 }

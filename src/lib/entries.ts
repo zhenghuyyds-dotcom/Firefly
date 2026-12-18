@@ -8,6 +8,8 @@ export type EntryStatus = "published" | "private";
 
 export type Entry = {
 	id: number;
+	user_id: number | null;
+	author_name: string | null;
 	public_id: string;
 	title: string;
 	content: string;
@@ -23,6 +25,8 @@ export type Entry = {
 
 type EntryRow = {
 	id: number | string;
+	user_id: number | string | null;
+	author_name?: string | null;
 	public_id: string;
 	title: string;
 	content: string;
@@ -51,6 +55,8 @@ function parseStyleJson(raw: string): CleanStyleRules {
 function rowToEntry(row: EntryRow): Entry {
 	return {
 		id: Number(row.id),
+		user_id: row.user_id === null || row.user_id === undefined ? null : Number(row.user_id),
+		author_name: typeof row.author_name === "string" ? row.author_name : null,
 		public_id: row.public_id,
 		title: row.title,
 		content: row.content,
@@ -73,16 +79,28 @@ export async function listPublicEntries(db: D1Database, limit = 100): Promise<En
 	const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 100);
 	const result = await db
 		.prepare(
-			"SELECT * FROM entries WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT ?",
+			`SELECT e.*, u.username AS author_name
+       FROM entries e
+       LEFT JOIN users u ON u.id = e.user_id
+       WHERE e.status = 'published'
+       ORDER BY e.published_at DESC, e.id DESC
+       LIMIT ?`,
 		)
 		.bind(safeLimit)
 		.all<EntryRow>();
 	return (result.results ?? []).map(rowToEntry);
 }
 
-export async function listAllEntries(db: D1Database): Promise<Entry[]> {
+export async function listUserEntries(db: D1Database, userId: number): Promise<Entry[]> {
 	const result = await db
-		.prepare("SELECT * FROM entries ORDER BY updated_at DESC, id DESC")
+		.prepare(
+			`SELECT e.*, u.username AS author_name
+       FROM entries e
+       LEFT JOIN users u ON u.id = e.user_id
+       WHERE e.user_id = ?
+       ORDER BY e.updated_at DESC, e.id DESC`,
+		)
+		.bind(userId)
 		.all<EntryRow>();
 	return (result.results ?? []).map(rowToEntry);
 }
@@ -94,35 +112,40 @@ export async function countPublicEntries(db: D1Database): Promise<number> {
 	return Number(row?.count ?? 0);
 }
 
-export async function countAllEntries(
-	db: D1Database,
-): Promise<{ total: number; published: number; private: number }> {
-	const row = await db
-		.prepare(
-			`SELECT COUNT(*) AS total,
-              SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) AS published
-       FROM entries`,
-		)
-		.first<{ total: number | string; published: number | string | null }>();
-	const total = Number(row?.total ?? 0);
-	const published = Number(row?.published ?? 0);
-	return { total, published, private: Math.max(0, total - published) };
-}
-
 export async function getEntryByPublicId(
 	db: D1Database,
 	publicId: string,
-	options: { includePrivate?: boolean } = {},
 ): Promise<Entry | null> {
 	if (!isValidPublicId(publicId)) return null;
 	const row = await db
-		.prepare("SELECT * FROM entries WHERE public_id = ?")
+		.prepare(
+			`SELECT e.*, u.username AS author_name
+       FROM entries e
+       LEFT JOIN users u ON u.id = e.user_id
+       WHERE e.public_id = ? AND e.status = 'published'`,
+		)
 		.bind(publicId)
 		.first<EntryRow>();
-	if (!row) return null;
-	const entry = rowToEntry(row);
-	if (entry.status === "private" && !options.includePrivate) return null;
-	return entry;
+	return row ? rowToEntry(row) : null;
+}
+
+/** Returns an entry only when it belongs to the given user, including private drafts. */
+export async function getOwnedEntry(
+	db: D1Database,
+	publicId: string,
+	userId: number,
+): Promise<Entry | null> {
+	if (!isValidPublicId(publicId)) return null;
+	const row = await db
+		.prepare(
+			`SELECT e.*, u.username AS author_name
+       FROM entries e
+       LEFT JOIN users u ON u.id = e.user_id
+       WHERE e.public_id = ? AND e.user_id = ?`,
+		)
+		.bind(publicId, userId)
+		.first<EntryRow>();
+	return row ? rowToEntry(row) : null;
 }
 
 type EntryFields = {
@@ -175,7 +198,11 @@ export function validateEntryFields(input: Record<string, unknown>, fallback?: E
 	return { title, content: rawContent, paper_color, status, style };
 }
 
-export async function createEntry(db: D1Database, input: Record<string, unknown>): Promise<Entry> {
+export async function createEntry(
+	db: D1Database,
+	userId: number,
+	input: Record<string, unknown>,
+): Promise<Entry> {
 	const fields = validateEntryFields(input);
 	const now = new Date().toISOString();
 	const publicId = makePublicId();
@@ -186,9 +213,10 @@ export async function createEntry(db: D1Database, input: Record<string, unknown>
 		.prepare(
 			`INSERT INTO entries
        (user_id, public_id, title, content, excerpt, word_count, paper_color, style_json, status, created_at, updated_at, published_at)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		)
 		.bind(
+			userId,
 			publicId,
 			fields.title,
 			fields.content,
@@ -203,17 +231,18 @@ export async function createEntry(db: D1Database, input: Record<string, unknown>
 		)
 		.run();
 
-	const created = await getEntryByPublicId(db, publicId, { includePrivate: true });
+	const created = await getOwnedEntry(db, publicId, userId);
 	if (!created) throw new AppError(500, "日记保存后未能读取，请重试。");
 	return created;
 }
 
 export async function updateEntry(
 	db: D1Database,
+	userId: number,
 	publicId: string,
 	input: Record<string, unknown>,
 ): Promise<Entry> {
-	const existing = await getEntryByPublicId(db, publicId, { includePrivate: true });
+	const existing = await getOwnedEntry(db, publicId, userId);
 	if (!existing) throw new AppError(404, "没有找到这篇日记。");
 	const fields = validateEntryFields(input, existing);
 	const now = new Date().toISOString();
@@ -224,7 +253,7 @@ export async function updateEntry(
 		.prepare(
 			`UPDATE entries
        SET title = ?, content = ?, excerpt = ?, word_count = ?, paper_color = ?, style_json = ?, status = ?, updated_at = ?
-       WHERE public_id = ?`,
+       WHERE public_id = ? AND user_id = ?`,
 		)
 		.bind(
 			fields.title,
@@ -236,17 +265,25 @@ export async function updateEntry(
 			fields.status,
 			now,
 			publicId,
+			userId,
 		)
 		.run();
 
-	const updated = await getEntryByPublicId(db, publicId, { includePrivate: true });
+	const updated = await getOwnedEntry(db, publicId, userId);
 	if (!updated) throw new AppError(500, "日记保存后未能读取，请重试。");
 	return updated;
 }
 
-export async function deleteEntry(db: D1Database, publicId: string): Promise<boolean> {
+export async function deleteEntry(
+	db: D1Database,
+	userId: number,
+	publicId: string,
+): Promise<boolean> {
 	if (!isValidPublicId(publicId)) return false;
-	const result = await db.prepare("DELETE FROM entries WHERE public_id = ?").bind(publicId).run();
+	const result = await db
+		.prepare("DELETE FROM entries WHERE public_id = ? AND user_id = ?")
+		.bind(publicId, userId)
+		.run();
 	return Number(result.meta.changes ?? 0) > 0;
 }
 

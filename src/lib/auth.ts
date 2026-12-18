@@ -8,6 +8,8 @@ const PBKDF2_ITERATIONS = 100_000;
 const PBKDF2_PREFIX = "pbkdf2_sha256";
 const MAX_FAILED_ATTEMPTS = 8;
 const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const MAX_REGISTRATIONS_PER_IP = 12;
+const REGISTRATION_WINDOW_MS = 60 * 60 * 1000;
 const DUMMY_PASSWORD_HASH = `pbkdf2_sha256$${PBKDF2_ITERATIONS}$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA`;
 const USERNAME_PATTERN = /^[A-Za-z0-9_\u4e00-\u9fa5]{2,24}$/;
 const encoder = new TextEncoder();
@@ -104,6 +106,10 @@ export function validatePassword(value: unknown): string {
 	return value;
 }
 
+function isUniqueViolation(error: unknown): boolean {
+	return /UNIQUE constraint failed/i.test(String(error));
+}
+
 export async function isSetupRequired(db: D1Database): Promise<boolean> {
 	const row = await db
 		.prepare("SELECT COUNT(*) AS count FROM users")
@@ -190,6 +196,61 @@ export async function setupOwner(
 	return { token, user: { id: 1, username } };
 }
 
+async function pruneRegistrationAttempts(db: D1Database, ipHash: string): Promise<number> {
+	const now = Date.now();
+	const windowStart = now - REGISTRATION_WINDOW_MS;
+	await db.prepare("DELETE FROM registration_attempts WHERE attempted_at < ?").bind(windowStart).run();
+	const row = await db
+		.prepare(
+			"SELECT COUNT(*) AS count FROM registration_attempts WHERE ip_hash = ? AND attempted_at >= ?",
+		)
+		.bind(ipHash, windowStart)
+		.first<{ count: number | string }>();
+	return Number(row?.count ?? 0);
+}
+
+export async function registerUser(
+	db: D1Database,
+	request: Request,
+	input: { username: unknown; password: unknown },
+): Promise<{ token: string; user: SessionUser }> {
+	const username = validateUsername(input.username);
+	const password = validatePassword(input.password);
+
+	// Keep open registration simple to use, while limiting automated account spam from one IP.
+	const ipHash = await sha256Hex(`firefly-register-ip:${clientIp(request)}`);
+	const recentAttempts = await pruneRegistrationAttempts(db, ipHash);
+	if (recentAttempts >= MAX_REGISTRATIONS_PER_IP) {
+		throw new AppError(429, "这个网络短时间内注册的账号有点多，请稍后再试。");
+	}
+
+	const passwordHash = await hashPassword(password);
+	try {
+		await db
+			.prepare("INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)")
+			.bind(username, passwordHash, new Date().toISOString())
+			.run();
+	} catch (error) {
+		if (isUniqueViolation(error)) {
+			throw new AppError(409, "这个账号已经被注册了，换一个试试吧。");
+		}
+		throw error;
+	}
+
+	const row = await db
+		.prepare("SELECT id, username FROM users WHERE username = ?")
+		.bind(username)
+		.first<{ id: number; username: string }>();
+	if (!row) throw new AppError(500, "账号创建后未能读取，请再试一次。");
+
+	await db
+		.prepare("INSERT INTO registration_attempts (ip_hash, attempted_at) VALUES (?, ?)")
+		.bind(ipHash, Date.now())
+		.run();
+	const token = await createSession(db, Number(row.id));
+	return { token, user: { id: Number(row.id), username: row.username } };
+}
+
 async function pruneLoginAttempts(db: D1Database, ipHash: string): Promise<number> {
 	const now = Date.now();
 	const windowStart = now - ATTEMPT_WINDOW_MS;
@@ -201,7 +262,7 @@ async function pruneLoginAttempts(db: D1Database, ipHash: string): Promise<numbe
 	return Number(row?.count ?? 0);
 }
 
-export async function loginOwner(
+export async function loginUser(
 	db: D1Database,
 	request: Request,
 	input: { username: unknown; password: unknown },
@@ -237,7 +298,7 @@ export async function loginOwner(
 	return { token, user: { id: Number(row.id), username: row.username } };
 }
 
-export async function changeOwnerAccount(
+export async function changeAccount(
 	db: D1Database,
 	request: Request,
 	input: { username?: unknown; currentPassword?: unknown; newPassword?: unknown },
@@ -275,10 +336,17 @@ export async function changeOwnerAccount(
 		throw new AppError(400, "账号和密码都没有修改。");
 	}
 
-	await db
-		.prepare("UPDATE users SET username = ?, password_hash = ? WHERE id = ?")
-		.bind(username, newPasswordHash ?? row.password_hash, row.id)
-		.run();
+	try {
+		await db
+			.prepare("UPDATE users SET username = ?, password_hash = ? WHERE id = ?")
+			.bind(username, newPasswordHash ?? row.password_hash, row.id)
+			.run();
+	} catch (error) {
+		if (isUniqueViolation(error)) {
+			throw new AppError(409, "这个账号已经被别人用了，换一个试试吧。");
+		}
+		throw error;
+	}
 
 	// Revoke every existing session (other devices are signed out), then issue
 	// a fresh session for this device so the owner stays logged in.

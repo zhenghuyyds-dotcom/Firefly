@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { changeOwnerAccount, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "@/lib/auth";
+import { changeAccount, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { assertSameOrigin, errorResponse, jsonResponse, readJsonBody } from "@/lib/http";
 
@@ -9,7 +9,7 @@ export const POST: APIRoute = async ({ request, url }) => {
 		const { DB } = getRuntimeEnv();
 		await ensureSchema(DB);
 		const body = await readJsonBody(request);
-		const result = await changeOwnerAccount(DB, request, {
+		const result = await changeAccount(DB, request, {
 			username: body.username,
 			currentPassword: body.currentPassword,
 			newPassword: body.newPassword,

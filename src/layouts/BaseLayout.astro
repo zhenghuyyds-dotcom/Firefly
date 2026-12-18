@@ -13,7 +13,7 @@ interface Props {
 
 const {
 	title,
-	description = "Firefly 的私人日记本：用 Markdown 写日记，用调色板给文字和纸张换颜色。",
+	description = "Firefly 日记本：每个人都可以注册账号写日记，用 Markdown 和调色板给文字与纸张换颜色。",
 	user = null,
 	active = "",
 	bodyClass = "",
@@ -53,7 +53,7 @@ const year = new Date().getFullYear();
 					<span class="site-brand__stamp" aria-hidden="true">F</span>
 					<span class="site-brand__name">
 						FIREFLY DIARY
-						<small>20050621.XYZ · 私人日记本</small>
+						<small>20050621.XYZ · 每个人的日记本</small>
 					</span>
 				</a>
 
@@ -80,7 +80,7 @@ const year = new Date().getFullYear();
 							<a class="btn btn--small btn--primary" href="/studio/new">写日记 <span aria-hidden="true">✎</span></a>
 						</>
 					) : (
-						<a class="btn btn--small btn--primary" href="/login">写日记 <span aria-hidden="true">→</span></a>
+						<a class="btn btn--small btn--primary" href="/register">注册写日记 <span aria-hidden="true">→</span></a>
 					)}
 				</div>
 			</div>

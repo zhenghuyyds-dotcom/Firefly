@@ -52,7 +52,7 @@ async function handleSubmit(event: SubmitEvent) {
 			autocapitalize="none"
 			spellcheck="false"
 			maxlength="64"
-			placeholder="你的站长账号"
+			placeholder="输入你的账号"
 			bind:value={username}
 			disabled={submitting}
 		/>
@@ -100,6 +100,6 @@ async function handleSubmit(event: SubmitEvent) {
 	</button>
 
 	<p class="auth-form__foot">
-		这是只属于一个人的日记本，登录后可以写日记、改颜色、换纸张，也可以把某一篇设为私密。
+		登录后就能回到自己的书桌：写日记、调颜色、换纸张，也可以把某一篇设为仅自己可见。
 	</p>
 </form>

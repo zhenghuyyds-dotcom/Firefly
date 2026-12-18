@@ -66,7 +66,7 @@ async function handleSubmit(event: SubmitEvent) {
 	<div class="field">
 		<label class="field-label" for="setup-username">
 			<span class="field-num">01</span>
-			站长账号
+			第一个账号（站长）
 		</label>
 		<input
 			id="setup-username"
@@ -163,6 +163,6 @@ async function handleSubmit(event: SubmitEvent) {
 	</button>
 
 	<p class="auth-form__foot">
-		初始化只会进行一次：站点只保存这一个站长账号，之后的登录都在登录页完成。
+		站长初始化只会进行一次。完成之后，其他访客也可以从注册页面创建自己的账号、写自己的日记。
 	</p>
 </form>

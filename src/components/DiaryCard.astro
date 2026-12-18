@@ -10,6 +10,7 @@ interface Props {
 
 const { entry, index } = Astro.props;
 const dark = isDarkColor(entry.paper_color);
+const authorName = entry.author_name ?? "Firefly";
 const paperStyle = [
 	`--paper:${entry.paper_color}`,
 	`--paper-ink:${dark ? "#fffdf5" : "#1b1b1b"}`,
@@ -33,13 +34,13 @@ for (const color of [
 	class="diary-card"
 	href={`/diary/${entry.public_id}`}
 	style={paperStyle}
-	aria-label={`阅读日记：${entry.title}`}
+	aria-label={`阅读 ${authorName} 的日记：${entry.title}`}
 >
 	<span class="diary-card__tape" aria-hidden="true"></span>
 	<div class="diary-card__paper">
 		<div class="diary-card__meta">
 			<span class="diary-card__no">PAGE {String(index + 1).padStart(2, "0")}</span>
-			<span>{formatDate(entry.published_at, "short")}</span>
+			<span>{authorName} · {formatDate(entry.published_at, "short")}</span>
 		</div>
 		<h3 class="diary-card__title">{entry.title}</h3>
 		<p class="diary-card__excerpt">{entry.excerpt || "（这一页还没有正文）"}</p>

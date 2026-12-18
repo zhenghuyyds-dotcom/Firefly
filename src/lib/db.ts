@@ -1,13 +1,15 @@
 import { env } from "cloudflare:workers";
 
-// Keep this schema in sync with migrations/0001_init.sql.
+// Keep this schema in sync with migrations/0001_init.sql and 0002_multiuser.sql.
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_nocase ON users(lower(username));
 
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
@@ -25,6 +27,14 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 );
 
 CREATE INDEX IF NOT EXISTS idx_login_attempts_ip ON login_attempts(ip_hash, attempted_at);
+
+CREATE TABLE IF NOT EXISTS registration_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ip_hash TEXT NOT NULL,
+  attempted_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_registration_attempts_ip ON registration_attempts(ip_hash, attempted_at);
 
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
@@ -56,6 +66,7 @@ export function getRuntimeEnv(): { DB: D1Database; SETUP_CODE?: string } {
 }
 
 let schemaPromise: Promise<void> | null = null;
+const MULTIUSER_MIGRATION_KEY = "schema_multiuser_v2";
 
 // D1's exec() splits on newlines, so multi-line CREATE TABLE statements must go
 // through prepared statements (batched in one round-trip) instead.
@@ -63,10 +74,72 @@ const SCHEMA_STATEMENTS = SCHEMA_SQL.split(";")
 	.map((statement) => statement.trim())
 	.filter(Boolean);
 
+// D1 / SQLite cannot drop a CHECK constraint in place, so old singleton databases
+// are upgraded by rebuilding only the users table. Foreign key checks are deferred
+// until the batch commits, keeping existing sessions and entries intact.
+const USERS_REBUILD_STATEMENTS = [
+	"PRAGMA defer_foreign_keys = true",
+	`CREATE TABLE users_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+	`INSERT INTO users_new (id, username, password_hash, created_at)
+   SELECT id, username, password_hash, created_at FROM users`,
+	// Dropping users triggers ON DELETE CASCADE on entries/sessions in SQLite.
+	// Back them up first and restore them unchanged after the rebuild.
+	"CREATE TABLE _migration_entries_backup AS SELECT * FROM entries",
+	"CREATE TABLE _migration_sessions_backup AS SELECT * FROM sessions",
+	"DROP TABLE users",
+	"ALTER TABLE users_new RENAME TO users",
+	"INSERT OR IGNORE INTO entries SELECT * FROM _migration_entries_backup",
+	"INSERT OR IGNORE INTO sessions SELECT * FROM _migration_sessions_backup",
+	"DROP TABLE _migration_entries_backup",
+	"DROP TABLE _migration_sessions_backup",
+	"CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_nocase ON users(lower(username))",
+	"PRAGMA defer_foreign_keys = false",
+];
+
+function sleep(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function hasLegacySingletonUsersTable(db: D1Database): Promise<boolean> {
+	const row = await db
+		.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'")
+		.first<{ sql: string | null }>();
+	return /CHECK\s*\(\s*id\s*=\s*1\s*\)/i.test(row?.sql ?? "");
+}
+
+async function rebuildUsersTable(db: D1Database): Promise<void> {
+	if (!(await hasLegacySingletonUsersTable(db))) return;
+	const claim = await db
+		.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, '1')")
+		.bind(MULTIUSER_MIGRATION_KEY)
+		.run();
+	if (Number(claim.meta.changes ?? 0) > 0) {
+		try {
+			await db.batch(USERS_REBUILD_STATEMENTS.map((statement) => db.prepare(statement)));
+		} catch (error) {
+			await db.prepare("DELETE FROM settings WHERE key = ?").bind(MULTIUSER_MIGRATION_KEY).run();
+			throw error;
+		}
+		return;
+	}
+	// Another isolate won the migration claim. Wait briefly for its batch to commit.
+	for (let attempt = 0; attempt < 25; attempt++) {
+		await sleep(200);
+		if (!(await hasLegacySingletonUsersTable(db))) return;
+	}
+	throw new Error("用户表升级尚未完成，请稍后再试。");
+}
+
 export async function ensureSchema(db: D1Database): Promise<void> {
 	if (!schemaPromise) {
 		schemaPromise = db
 			.batch(SCHEMA_STATEMENTS.map((statement) => db.prepare(statement)))
+			.then(() => rebuildUsersTable(db))
 			.then(() => undefined)
 			.catch((error: unknown) => {
 				schemaPromise = null;

@@ -36,6 +36,11 @@ const paperStyle = entry
 	: "";
 
 const html = entry ? renderMarkdown(entry.content, entry.style) : "";
+const authorName = entry?.author_name ?? "Firefly";
+const isOwner = Boolean(entry && user && entry.user_id === user.id);
+const diaryPath = entry ? `/diary/${entry.public_id}` : "/diary/";
+const loginHref = `/login?next=${encodeURIComponent(diaryPath)}`;
+const registerHref = `/register?next=${encodeURIComponent(diaryPath)}`;
 const entryIndex = entry ? allEntries.findIndex((item) => item.public_id === entry.public_id) : -1;
 const newer = entryIndex > 0 ? allEntries[entryIndex - 1] : null;
 const older = entryIndex >= 0 && entryIndex < allEntries.length - 1 ? allEntries[entryIndex + 1] : null;
@@ -47,7 +52,7 @@ const styleCount = entry
 {entry ? (
 	<BaseLayout
 		title={entry.title}
-		description={entry.excerpt || `Firefly 的日记：${entry.title}`}
+		description={entry.excerpt || `${authorName} 的日记：${entry.title}`}
 		user={user}
 		active="diary"
 	>
@@ -68,12 +73,22 @@ const styleCount = entry
 				</div>
 				<div class="diary-page__top-actions">
 					{user ? (
-						<>
-							<a class="btn btn--small btn--primary" href={`/studio/edit/${entry.public_id}`}>✎ 编辑这一页</a>
-							<a class="btn btn--small btn--ghost" href="/studio">回到书桌</a>
-						</>
+						isOwner ? (
+							<>
+								<a class="btn btn--small btn--primary" href={`/studio/edit/${entry.public_id}`}>✎ 编辑这一页</a>
+								<a class="btn btn--small btn--ghost" href="/studio">回到书桌</a>
+							</>
+						) : (
+							<>
+								<a class="btn btn--small btn--ghost" href="/studio">我的书桌</a>
+								<a class="btn btn--small btn--primary" href="/studio/new">写我的日记</a>
+							</>
+						)
 					) : (
-						<a class="btn btn--small btn--primary" href="/login">登录我的账号</a>
+						<>
+							<a class="btn btn--small btn--ghost" href={loginHref}>登录我的账号</a>
+							<a class="btn btn--small btn--primary" href={registerHref}>注册写日记</a>
+						</>
 					)}
 				</div>
 			</div>
@@ -84,6 +99,7 @@ const styleCount = entry
 						<header class="diary-article__head">
 							<div class="diary-article__meta">
 								<span class="meta-badge">公开日记</span>
+								<span>作者 · {authorName}</span>
 								<span>{entry.word_count} 字</span>
 								<span>纸张 {entry.paper_color.toUpperCase()}</span>
 							</div>
@@ -107,7 +123,8 @@ const styleCount = entry
 				<p class="diary-page__hint">
 					{styleCount > 0
 						? `这一页用了 ${styleCount} 处自定义样式：文字颜色、荧光标记和字体都来自编辑时的调色板。`
-						: "这一页保留了纸张本来的样子。登录站长账号后，可以在书桌里继续编辑它。"}
+						: "这一页保留了纸张本来的样子。"}
+					{isOwner ? "你可以在自己的书桌里继续编辑它。" : "注册账号后，也可以写下属于自己的日记。"}
 				</p>
 				<nav class="diary-page__nav" aria-label="相邻日记">
 					{newer && <a class="btn btn--small btn--ghost" href={`/diary/${newer.public_id}`}>← 更新的一页</a>}

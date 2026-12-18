@@ -93,6 +93,9 @@ let savedSnapshot = $state(
 
 let textareaEl = $state<HTMLTextAreaElement>();
 let titleInputEl = $state<HTMLInputElement>();
+let toolsEl = $state<HTMLElement>();
+let plusButtonEl = $state<HTMLButtonElement>();
+let showTools = $state(false);
 let activePanel = $state<Panel>("text");
 let selection = $state({ start: 0, end: 0 });
 let panelMessage = $state<PanelMessage | null>(null);
@@ -284,14 +287,14 @@ function syncSelection() {
 
 function inlineSelection(): { raw: string; clean: string } | null {
 	if (!textareaEl) {
-		warn("先点一下左边的正文，再选中要修改的文字。");
+		warn("先在正文里选中要修改的文字，再点开 ＋ 选择样式。");
 		return null;
 	}
 	const start = textareaEl.selectionStart ?? 0;
 	const end = textareaEl.selectionEnd ?? 0;
 	syncSelection();
 	if (start === end) {
-		warn("先在左边选中一段文字，再点颜色或字体。");
+		warn("先选中一段文字，再点颜色或字体。");
 		return null;
 	}
 	const source = textareaEl.value;
@@ -400,7 +403,7 @@ function clearFontStyle() {
 
 function highlightSelection(): { from: number; to: number } | null {
 	if (!textareaEl) {
-		warn("先点一下左边的正文，再选中要标记的文字。");
+		warn("先在正文里选中要标记的文字，再点开 ＋ 选择背景色。");
 		return null;
 	}
 	const source = textareaEl.value;
@@ -408,7 +411,7 @@ function highlightSelection(): { from: number; to: number } | null {
 	let to = textareaEl.selectionEnd ?? 0;
 	syncSelection();
 	if (from === to) {
-		warn("先在左边选中一段文字，再选背景色。");
+		warn("先选中一段文字，再选背景色。");
 		return null;
 	}
 	while (from < to && /\s/.test(source[from])) from++;
@@ -496,6 +499,21 @@ function applyPaperColor(value: string) {
 function switchPanel(panel: Panel) {
 	activePanel = panel;
 	panelMessage = null;
+}
+
+function toggleTools() {
+	showTools = !showTools;
+	if (showTools) {
+		panelMessage = null;
+	}
+}
+
+function handleWindowClick(event: MouseEvent) {
+	if (!showTools) return;
+	const target = event.target as Node | null;
+	if (!target) return;
+	if (toolsEl?.contains(target) || plusButtonEl?.contains(target)) return;
+	showTools = false;
 }
 
 async function focusAndSelect(start: number, end: number) {
@@ -686,7 +704,10 @@ function handleKeydown(event: KeyboardEvent) {
 		void save();
 		return;
 	}
-	if (event.key === "Escape" && showGuide) showGuide = false;
+	if (event.key === "Escape") {
+		if (showTools) showTools = false;
+		else if (showGuide) showGuide = false;
+	}
 }
 
 function handleBeforeUnload(event: BeforeUnloadEvent) {
@@ -712,7 +733,11 @@ onMount(() => {
 });
 </script>
 
-<svelte:window onkeydown={handleKeydown} onbeforeunload={handleBeforeUnload} />
+<svelte:window
+	onkeydown={handleKeydown}
+	onbeforeunload={handleBeforeUnload}
+	onclick={handleWindowClick}
+/>
 
 <div class="editor-shell">
 	<header class="editor-topbar">
@@ -733,7 +758,14 @@ onMount(() => {
 				<span class="dirty-chip__dot" aria-hidden="true"></span>
 				{dirty ? "有未保存的修改" : "内容已同步"}
 			</span>
-			<button class="btn btn--small btn--ghost" type="button" onclick={() => (showGuide = true)}>
+			<button
+				class="btn btn--small btn--ghost"
+				type="button"
+				onclick={() => {
+					showTools = false;
+					showGuide = true;
+				}}
+			>
 				Markdown 指南
 			</button>
 			{#if savedId && status === "published"}
@@ -782,7 +814,7 @@ onMount(() => {
 					onclick={() => (status = "published")}
 				>
 					<span class="status-option__dot" aria-hidden="true"></span>
-					<span><strong>公开</strong><small>出现在日记本里</small></span>
+					<span><strong>公开</strong><small>所有人可见 · 收进公共日记本</small></span>
 				</button>
 				<button
 					class="status-option"
@@ -808,273 +840,299 @@ onMount(() => {
 	</section>
 
 	<div class="editor-workspace">
-		<section class="editor-pane editor-pane--write" aria-label="Markdown 编辑区">
+		<section class="editor-pane editor-pane--write editor-composer" aria-label="日记编辑区">
 			<div class="pane-header">
 				<span class="pane-label"><span class="pane-letter">A</span> 写下今天</span>
-				<span class="pane-hint">Markdown 语法</span>
+				<span class="pane-hint">点 ＋ 打开全部工具</span>
 			</div>
-			<div class="md-toolbar" role="toolbar" aria-label="Markdown 快捷格式">
-				<button type="button" title="一级标题" onclick={() => prefixLines("# ")}>H1</button>
-				<button type="button" title="二级标题" onclick={() => prefixLines("## ")}>H2</button>
-				<span class="md-toolbar__divider" aria-hidden="true"></span>
-				<button type="button" title="加粗" onclick={() => wrapSelection("**", "**", "重点文字")}><strong>B</strong></button>
-				<button type="button" title="斜体" onclick={() => wrapSelection("*", "*", "轻轻强调")}><em>I</em></button>
-				<button type="button" title="删除线" onclick={() => wrapSelection("~~", "~~", "划掉的字")}><s>S</s></button>
-				<span class="md-toolbar__divider" aria-hidden="true"></span>
-				<button type="button" title="引用" onclick={() => prefixLines("> ")}>引用</button>
-				<button type="button" title="无序列表" onclick={() => prefixLines("- ")}>列表</button>
-				<button type="button" title="待办事项" onclick={() => prefixLines("- [ ] ")}>待办</button>
-				<span class="md-toolbar__divider" aria-hidden="true"></span>
-				<button type="button" title="行内代码" onclick={() => wrapSelection("`", "`", "code")}>代码</button>
-				<button type="button" title="链接" onclick={() => wrapSelection("[", "](https://)", "链接文字")}>链接</button>
-			</div>
-			<textarea
-				id="diary-content"
-				class="editor-textarea"
-				aria-label="日记正文，支持 Markdown"
-				spellcheck="false"
-				placeholder={"今天发生了什么？\n\n用 Markdown 写下第一句话。\n选中文字后，可以在右边换颜色、字体和背景。\n不知道怎么写？点右上角的「Markdown 指南」。"}
-				bind:this={textareaEl}
-				bind:value={content}
-				oninput={handleContentInput}
-				onclick={syncSelection}
-				onkeyup={syncSelection}
-				onselect={syncSelection}
-				onfocus={syncSelection}
-			></textarea>
-			<div class="write-footer">
-				<span>✎ 直接写 Markdown，右边实时排版</span>
-				<span>选中文字 → 换颜色 / 字体 / 荧光笔</span>
-			</div>
-		</section>
-
-		<section class="editor-pane editor-pane--style" aria-label="外观调色板">
-			<div class="pane-header">
-				<span class="pane-label"><span class="pane-letter">B</span> 把今天变好看</span>
-				<span class="selection-chip" title={selectionLabel}>{selectionLabel}</span>
-			</div>
-			<div class="style-tabs" aria-label="样式工具切换">
+			<div class="composer-input-row">
 				<button
+					bind:this={plusButtonEl}
+					class="composer-plus"
+					class:composer-plus--open={showTools}
 					type="button"
-					class="style-tab"
-					class:style-tab--active={activePanel === "text"}
-					aria-pressed={activePanel === "text"}
-					onclick={() => switchPanel("text")}>文字颜色</button
+					aria-label={showTools ? "收起格式与样式工具" : "打开格式与样式工具"}
+					aria-expanded={showTools}
+					aria-controls="composer-tools"
+					title={showTools ? "收起工具" : "格式与样式工具"}
+					onclick={toggleTools}
 				>
-				<button
-					type="button"
-					class="style-tab"
-					class:style-tab--active={activePanel === "font"}
-					aria-pressed={activePanel === "font"}
-					onclick={() => switchPanel("font")}>字体样式</button
-				>
-				<button
-					type="button"
-					class="style-tab"
-					class:style-tab--active={activePanel === "highlight"}
-					aria-pressed={activePanel === "highlight"}
-					onclick={() => switchPanel("highlight")}>背景标记</button
-				>
-				<button
-					type="button"
-					class="style-tab"
-					class:style-tab--active={activePanel === "paper"}
-					aria-pressed={activePanel === "paper"}
-					onclick={() => switchPanel("paper")}>纸张颜色</button
-				>
+					<span aria-hidden="true">+</span>
+				</button>
+				<textarea
+					id="diary-content"
+					class="editor-textarea"
+					aria-label="日记正文，支持 Markdown"
+					spellcheck="false"
+					placeholder={"今天发生了什么？直接在这里写下第一句话。\n\n点左边的 ＋，展开标题、加粗、颜色、字体、荧光笔和纸张工具。\n选中文字后，从 ＋ 里挑一个喜欢的样式。"}
+					bind:this={textareaEl}
+					bind:value={content}
+					oninput={handleContentInput}
+					onclick={syncSelection}
+					onkeyup={syncSelection}
+					onselect={syncSelection}
+					onfocus={syncSelection}
+				></textarea>
 			</div>
 
-			{#if panelMessage}
-				<p class="panel-message" data-kind={panelMessage.kind} role="status">{panelMessage.text}</p>
+			{#if showTools}
+				<div
+					class="composer-tools"
+					id="composer-tools"
+					bind:this={toolsEl}
+					role="dialog"
+					aria-label="格式与样式工具"
+				>
+					<div class="composer-tools__head">
+						<span class="composer-tools__title">全部工具</span>
+						<span class="selection-chip" title={selectionLabel}>{selectionLabel}</span>
+					</div>
+
+					<div class="md-toolbar" role="toolbar" aria-label="Markdown 快捷格式">
+						<button type="button" title="一级标题" aria-label="一级标题" onclick={() => prefixLines("# ")}>H1</button>
+						<button type="button" title="二级标题" aria-label="二级标题" onclick={() => prefixLines("## ")}>H2</button>
+						<span class="md-toolbar__divider" aria-hidden="true"></span>
+						<button type="button" title="加粗" aria-label="加粗" onclick={() => wrapSelection("**", "**", "重点文字")}><strong>B</strong></button>
+						<button type="button" title="斜体" aria-label="斜体" onclick={() => wrapSelection("*", "*", "轻轻强调")}><em>I</em></button>
+						<button type="button" title="删除线" aria-label="删除线" onclick={() => wrapSelection("~~", "~~", "划掉的字")}><s>S</s></button>
+						<span class="md-toolbar__divider" aria-hidden="true"></span>
+						<button type="button" title="引用" onclick={() => prefixLines("> ")}>引用</button>
+						<button type="button" title="无序列表" onclick={() => prefixLines("- ")}>列表</button>
+						<button type="button" title="待办事项" onclick={() => prefixLines("- [ ] ")}>待办</button>
+						<span class="md-toolbar__divider" aria-hidden="true"></span>
+						<button type="button" title="行内代码" onclick={() => wrapSelection("`", "`", "code")}>代码</button>
+						<button type="button" title="链接" onclick={() => wrapSelection("[", "](https://)", "链接文字")}>链接</button>
+					</div>
+
+					<div class="style-tabs" aria-label="样式工具切换">
+						<button
+							type="button"
+							class="style-tab"
+							class:style-tab--active={activePanel === "text"}
+							aria-pressed={activePanel === "text"}
+							onclick={() => switchPanel("text")}>文字颜色</button
+						>
+						<button
+							type="button"
+							class="style-tab"
+							class:style-tab--active={activePanel === "font"}
+							aria-pressed={activePanel === "font"}
+							onclick={() => switchPanel("font")}>字体样式</button
+						>
+						<button
+							type="button"
+							class="style-tab"
+							class:style-tab--active={activePanel === "highlight"}
+							aria-pressed={activePanel === "highlight"}
+							onclick={() => switchPanel("highlight")}>背景标记</button
+						>
+						<button
+							type="button"
+							class="style-tab"
+							class:style-tab--active={activePanel === "paper"}
+							aria-pressed={activePanel === "paper"}
+							onclick={() => switchPanel("paper")}>纸张颜色</button
+						>
+					</div>
+
+					{#if panelMessage}
+						<p class="panel-message" data-kind={panelMessage.kind} role="status">{panelMessage.text}</p>
+					{/if}
+
+					<div class="style-panel">
+						{#if activePanel === "text"}
+							<p class="panel-desc">先选中<strong>同一行</strong>的一段文字，再点一个颜色。</p>
+							<div class="swatch-grid swatch-grid--ink">
+								{#each INK_COLORS as swatch (swatch.value)}
+									<button
+										type="button"
+										class="swatch"
+										class:swatch--active={selectedTextColor === swatch.value}
+										title={`${swatch.name} ${swatch.value}`}
+										aria-label={`文字颜色：${swatch.name}`}
+										aria-pressed={selectedTextColor === swatch.value}
+										onclick={() => applyTextColor(swatch.value)}
+									>
+										<span class="swatch__chip" style={`background:${swatch.value}`}></span>
+										<span class="swatch__name">{swatch.name}</span>
+									</button>
+								{/each}
+							</div>
+							<div class="custom-color">
+								<label class="custom-color__label" for="custom-ink">
+									自定义文字颜色 <span>HEX</span>
+								</label>
+								<div class="custom-color__row">
+									<input
+										class="color-picker"
+										type="color"
+										aria-label="打开调色器选择文字颜色"
+										value={normalizeHexColor(customInkHex) ?? "#ff6b6b"}
+										oninput={(event) => (customInkHex = event.currentTarget.value)}
+									/>
+									<input
+										id="custom-ink"
+										class="hex-input"
+										type="text"
+										maxlength="7"
+										spellcheck="false"
+										placeholder="#ff6b6b"
+										bind:value={customInkHex}
+									/>
+									<button class="btn btn--tiny btn--primary" type="button" onclick={() => applyTextColor(customInkHex)}>
+										用这个颜色
+									</button>
+								</div>
+							</div>
+							<div class="panel-actions">
+								<button
+									class="btn btn--tiny btn--ghost"
+									type="button"
+									disabled={!selectedTextColor}
+									onclick={clearTextColor}>清除所选文字颜色</button
+								>
+							</div>
+							<p class="panel-tip">颜色会跟着文字内容走：同一串文字在整篇日记里再次出现，也会一起变色。</p>
+						{:else if activePanel === "font"}
+							<p class="panel-desc">选中同一行里的文字，再挑一种字体风格。选中后可以随时换回来。</p>
+							<div class="font-grid">
+								{#each FONT_STYLES as style (style.value)}
+									<button
+										type="button"
+										class="font-option"
+										class:font-option--active={selectedFont === style.value}
+										aria-pressed={selectedFont === style.value}
+										style={`font-family:${FONT_FAMILY_CSS[style.value]}`}
+										onclick={() => applyFontStyle(style.value)}
+									>
+										<span class="font-option__sample">{style.sample}</span>
+										<span class="font-option__name">{style.name}</span>
+									</button>
+								{/each}
+							</div>
+							<div class="font-preview-strip" aria-hidden="true">
+								<span>今天也要好好写字</span>
+								<small>每种字体都会出现在纸上的预览里</small>
+							</div>
+							<div class="panel-actions">
+								<button
+									class="btn btn--tiny btn--ghost"
+									type="button"
+									disabled={!selectedFont}
+									onclick={clearFontStyle}>清除所选字体样式</button
+								>
+							</div>
+							<p class="panel-tip">字体来自你的设备，不会加载外部字体文件；没有安装对应字体时会自动使用相近的备用字体。</p>
+						{:else if activePanel === "highlight"}
+							<p class="panel-desc">选中任意一段文字（可以跨行），选个颜色，就像用荧光笔划重点。</p>
+							<div class="swatch-grid swatch-grid--highlight">
+								{#each HIGHLIGHT_COLORS as swatch (swatch.value)}
+									<button
+										type="button"
+										class="swatch"
+										title={`${swatch.name} ${swatch.value}`}
+										aria-label={`背景标记：${swatch.name}`}
+										onclick={() => applyHighlight(swatch.value)}
+									>
+										<span class="swatch__chip" style={`background:${swatch.value}`}></span>
+										<span class="swatch__name">{swatch.name}</span>
+									</button>
+								{/each}
+							</div>
+							<div class="custom-color">
+								<label class="custom-color__label" for="custom-highlight">
+									自定义标记颜色 <span>HEX</span>
+								</label>
+								<div class="custom-color__row">
+									<input
+										class="color-picker"
+										type="color"
+										aria-label="打开调色器选择背景标记颜色"
+										value={normalizeHexColor(customHighlightHex) ?? "#f3ff5c"}
+										oninput={(event) => (customHighlightHex = event.currentTarget.value)}
+									/>
+									<input
+										id="custom-highlight"
+										class="hex-input"
+										type="text"
+										maxlength="7"
+										spellcheck="false"
+										placeholder="#f3ff5c"
+										bind:value={customHighlightHex}
+									/>
+									<button
+										class="btn btn--tiny btn--primary"
+										type="button"
+										onclick={() => applyHighlight(customHighlightHex)}>划重点</button
+									>
+								</div>
+							</div>
+							<div class="panel-actions">
+								<button class="btn btn--tiny btn--ghost" type="button" onclick={clearSelectionHighlight}>擦除所选标记</button>
+								<button class="btn btn--tiny btn--ghost" type="button" onclick={clearAllHighlights}>清除全部标记</button>
+							</div>
+							<p class="panel-tip">背景标记按选中的位置保存，可以精准地只标记半句话；不同颜色相邻时会自动分段。</p>
+						{:else}
+							<p class="panel-desc">整张纸的底色都可以换，选一张今天的心情。深色纸会自动改用浅色正文。</p>
+							<div class="swatch-grid swatch-grid--paper">
+								{#each PAPER_COLORS as swatch (swatch.value)}
+									<button
+										type="button"
+										class="paper-swatch"
+										class:paper-swatch--active={paperColor === swatch.value}
+										title={`${swatch.name} ${swatch.value}`}
+										aria-label={`纸张颜色：${swatch.name}`}
+										aria-pressed={paperColor === swatch.value}
+										onclick={() => applyPaperColor(swatch.value)}
+									>
+										<span class="paper-swatch__chip" style={`background:${swatch.value}`}>
+											{#if paperColor === swatch.value}<span aria-hidden="true">✓</span>{/if}
+										</span>
+										<span class="paper-swatch__name">{swatch.name}</span>
+									</button>
+								{/each}
+							</div>
+							<div class="custom-color">
+								<label class="custom-color__label" for="custom-paper">
+									自定义纸张颜色 <span>HEX</span>
+								</label>
+								<div class="custom-color__row">
+									<input
+										class="color-picker"
+										type="color"
+										aria-label="打开调色器选择纸张颜色"
+										value={normalizeHexColor(customPaperHex) ?? "#fffdf5"}
+										oninput={(event) => (customPaperHex = event.currentTarget.value)}
+									/>
+									<input
+										id="custom-paper"
+										class="hex-input"
+										type="text"
+										maxlength="7"
+										spellcheck="false"
+										placeholder="#fffdf5"
+										bind:value={customPaperHex}
+									/>
+									<button class="btn btn--tiny btn--primary" type="button" onclick={() => applyPaperColor(customPaperHex)}>
+										换这张纸
+									</button>
+								</div>
+							</div>
+							<p class="panel-tip">纸张颜色会随日记一起保存，公开后所有访客都会看到同一张彩色纸。</p>
+						{/if}
+					</div>
+				</div>
 			{/if}
 
-			<div class="style-panel">
-				{#if activePanel === "text"}
-					<p class="panel-desc">先在左边选中<strong>同一行</strong>的一段文字，再点一个颜色。</p>
-					<div class="swatch-grid swatch-grid--ink">
-						{#each INK_COLORS as swatch (swatch.value)}
-							<button
-								type="button"
-								class="swatch"
-								class:swatch--active={selectedTextColor === swatch.value}
-								title={`${swatch.name} ${swatch.value}`}
-								aria-label={`文字颜色：${swatch.name}`}
-								aria-pressed={selectedTextColor === swatch.value}
-								onclick={() => applyTextColor(swatch.value)}
-							>
-								<span class="swatch__chip" style={`background:${swatch.value}`}></span>
-								<span class="swatch__name">{swatch.name}</span>
-							</button>
-						{/each}
-					</div>
-					<div class="custom-color">
-						<label class="custom-color__label" for="custom-ink">
-							自定义文字颜色 <span>HEX</span>
-						</label>
-						<div class="custom-color__row">
-							<input
-								class="color-picker"
-								type="color"
-								aria-label="打开调色器选择文字颜色"
-								value={normalizeHexColor(customInkHex) ?? "#ff6b6b"}
-								oninput={(event) => (customInkHex = event.currentTarget.value)}
-							/>
-							<input
-								id="custom-ink"
-								class="hex-input"
-								type="text"
-								maxlength="7"
-								spellcheck="false"
-								placeholder="#ff6b6b"
-								bind:value={customInkHex}
-							/>
-							<button class="btn btn--tiny btn--primary" type="button" onclick={() => applyTextColor(customInkHex)}>
-								用这个颜色
-							</button>
-						</div>
-					</div>
-					<div class="panel-actions">
-						<button
-							class="btn btn--tiny btn--ghost"
-							type="button"
-							disabled={!selectedTextColor}
-							onclick={clearTextColor}>清除所选文字颜色</button
-						>
-					</div>
-					<p class="panel-tip">颜色会跟着文字内容走：同一串文字在整篇日记里再次出现，也会一起变色。</p>
-				{:else if activePanel === "font"}
-					<p class="panel-desc">选中同一行里的文字，再挑一种字体风格。选中后可以随时换回来。</p>
-					<div class="font-grid">
-						{#each FONT_STYLES as style (style.value)}
-							<button
-								type="button"
-								class="font-option"
-								class:font-option--active={selectedFont === style.value}
-								aria-pressed={selectedFont === style.value}
-								style={`font-family:${FONT_FAMILY_CSS[style.value]}`}
-								onclick={() => applyFontStyle(style.value)}
-							>
-								<span class="font-option__sample">{style.sample}</span>
-								<span class="font-option__name">{style.name}</span>
-							</button>
-						{/each}
-					</div>
-					<div class="font-preview-strip" aria-hidden="true">
-						<span>今天也要好好写字</span>
-						<small>每种字体都会出现在纸上的预览里</small>
-					</div>
-					<div class="panel-actions">
-						<button
-							class="btn btn--tiny btn--ghost"
-							type="button"
-							disabled={!selectedFont}
-							onclick={clearFontStyle}>清除所选字体样式</button
-						>
-					</div>
-					<p class="panel-tip">字体来自你的设备，不会加载外部字体文件；没有安装对应字体时会自动使用相近的备用字体。</p>
-				{:else if activePanel === "highlight"}
-					<p class="panel-desc">选中任意一段文字（可以跨行），选个颜色，就像用荧光笔划重点。</p>
-					<div class="swatch-grid swatch-grid--highlight">
-						{#each HIGHLIGHT_COLORS as swatch (swatch.value)}
-							<button
-								type="button"
-								class="swatch"
-								title={`${swatch.name} ${swatch.value}`}
-								aria-label={`背景标记：${swatch.name}`}
-								onclick={() => applyHighlight(swatch.value)}
-							>
-								<span class="swatch__chip" style={`background:${swatch.value}`}></span>
-								<span class="swatch__name">{swatch.name}</span>
-							</button>
-						{/each}
-					</div>
-					<div class="custom-color">
-						<label class="custom-color__label" for="custom-highlight">
-							自定义标记颜色 <span>HEX</span>
-						</label>
-						<div class="custom-color__row">
-							<input
-								class="color-picker"
-								type="color"
-								aria-label="打开调色器选择背景标记颜色"
-								value={normalizeHexColor(customHighlightHex) ?? "#f3ff5c"}
-								oninput={(event) => (customHighlightHex = event.currentTarget.value)}
-							/>
-							<input
-								id="custom-highlight"
-								class="hex-input"
-								type="text"
-								maxlength="7"
-								spellcheck="false"
-								placeholder="#f3ff5c"
-								bind:value={customHighlightHex}
-							/>
-							<button
-								class="btn btn--tiny btn--primary"
-								type="button"
-								onclick={() => applyHighlight(customHighlightHex)}>划重点</button
-							>
-						</div>
-					</div>
-					<div class="panel-actions">
-						<button class="btn btn--tiny btn--ghost" type="button" onclick={clearSelectionHighlight}>擦除所选标记</button>
-						<button class="btn btn--tiny btn--ghost" type="button" onclick={clearAllHighlights}>清除全部标记</button>
-					</div>
-					<p class="panel-tip">背景标记按选中的位置保存，可以精准地只标记半句话；不同颜色相邻时会自动分段。</p>
-				{:else}
-					<p class="panel-desc">整张纸的底色都可以换，选一张今天的心情。深色纸会自动改用浅色正文。</p>
-					<div class="swatch-grid swatch-grid--paper">
-						{#each PAPER_COLORS as swatch (swatch.value)}
-							<button
-								type="button"
-								class="paper-swatch"
-								class:paper-swatch--active={paperColor === swatch.value}
-								title={`${swatch.name} ${swatch.value}`}
-								aria-label={`纸张颜色：${swatch.name}`}
-								aria-pressed={paperColor === swatch.value}
-								onclick={() => applyPaperColor(swatch.value)}
-							>
-								<span class="paper-swatch__chip" style={`background:${swatch.value}`}>
-									{#if paperColor === swatch.value}<span aria-hidden="true">✓</span>{/if}
-								</span>
-								<span class="paper-swatch__name">{swatch.name}</span>
-							</button>
-						{/each}
-					</div>
-					<div class="custom-color">
-						<label class="custom-color__label" for="custom-paper">
-							自定义纸张颜色 <span>HEX</span>
-						</label>
-						<div class="custom-color__row">
-							<input
-								class="color-picker"
-								type="color"
-								aria-label="打开调色器选择纸张颜色"
-								value={normalizeHexColor(customPaperHex) ?? "#fffdf5"}
-								oninput={(event) => (customPaperHex = event.currentTarget.value)}
-							/>
-							<input
-								id="custom-paper"
-								class="hex-input"
-								type="text"
-								maxlength="7"
-								spellcheck="false"
-								placeholder="#fffdf5"
-								bind:value={customPaperHex}
-							/>
-							<button class="btn btn--tiny btn--primary" type="button" onclick={() => applyPaperColor(customPaperHex)}>
-								换这张纸
-							</button>
-						</div>
-					</div>
-					<p class="panel-tip">纸张颜色会随日记一起保存，公开后所有访客都会看到同一张彩色纸。</p>
-				{/if}
+			<div class="write-footer">
+				<span>✎ 直接打字，右边实时预览</span>
+				<span>选中文字 → 点 ＋ 换颜色 / 字体 / 荧光笔</span>
 			</div>
 		</section>
 
 		<section class="editor-pane editor-pane--preview" aria-label="实时预览" aria-busy={previewLoading}>
 			<div class="pane-header">
-				<span class="pane-label"><span class="pane-letter">C</span> 纸上的样子</span>
+				<span class="pane-label"><span class="pane-letter">B</span> 纸上的样子</span>
 				<span class="pane-hint">{previewLoading ? "排版中…" : "实时预览"}</span>
 			</div>
 			<div class="paper-frame">
@@ -1138,7 +1196,7 @@ onMount(() => {
 					{/each}
 				</div>
 				<footer class="guide-modal__foot">
-					小提示：按 <kbd>Ctrl</kbd> + <kbd>S</kbd> 也可以随时保存。颜色、字体和背景都在右边调色板里设置。
+					小提示：按 <kbd>Ctrl</kbd> + <kbd>S</kbd> 也可以随时保存。颜色、字体和背景都在左边的 ＋ 工具面板里设置。
 				</footer>
 			</div>
 		</div>

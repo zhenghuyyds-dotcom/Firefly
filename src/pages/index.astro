@@ -15,21 +15,21 @@ const [user, allEntries, totalCount, setupRequired] = await Promise.all([
 	isSetupRequired(DB),
 ]);
 const latest = allEntries.slice(0, 6);
-const writeHref = user ? "/studio/new" : setupRequired ? "/setup" : "/login";
-const writeLabel = user ? "写今天的日记" : setupRequired ? "布置我的日记本" : "登录写日记";
+const writeHref = user ? "/studio/new" : setupRequired ? "/setup" : "/register";
+const writeLabel = user ? "写今天的日记" : setupRequired ? "布置我的日记本" : "注册账号写日记";
 const marqueeItems = [
 	"把今天写下来 <b>WRITE IT DOWN</b>",
 	"用调色板换心情 <b>PICK A COLOR</b>",
 	"Markdown 随手写 <b>PLAIN TEXT</b>",
 	"给句子换件衣服 <b>NEW FONT</b>",
-	"只属于你的日记本 <b>NO FEED, NO NOISE</b>",
+	"每个人都有自己的日记本 <b>YOUR OWN SPACE</b>",
 	"私密或公开，由你决定 <b>YOUR RULES</b>",
 ];
 ---
 
 <BaseLayout
 	title="Firefly 日记本 · 把今天写成一张会呼吸的纸"
-	description="Firefly 的私人日记本：用 Markdown 写日记，用调色板给文字换颜色、换字体，也可以换一张喜欢的纸。"
+	description="Firefly 日记本：注册自己的账号，用 Markdown 写日记，用调色板给文字换颜色、换字体，也可以换一张喜欢的纸。"
 	user={user}
 	active="home"
 >
@@ -40,7 +40,7 @@ const marqueeItems = [
 				<div class="hero__badge-row">
 					<span class="eyebrow eyebrow--light">
 						<span class="eyebrow__dot"></span>
-						PRIVATE DIARY · 私人日记本
+						PUBLIC DIARY · 每个人的日记本
 					</span>
 					<span class="hero__issue">ISSUE {String(totalCount).padStart(2, "0")} · {new Date().getFullYear()}</span>
 				</div>
@@ -60,7 +60,7 @@ const marqueeItems = [
 				</h1>
 
 				<p class="hero__lead">
-					这里是 <strong>Firefly 的私人日记本</strong>。没有信息流，没有评论，也没有需要打理的花哨栏目。
+					这里是 <strong>Firefly 的日记本</strong>。每个人都可以创建一个自己的账号，没有信息流，没有评论，也没有需要打理的花哨栏目。
 					只有一页页用 Markdown 写下的日子：挑一句话，给它换个颜色和字体，再把它好好收进纸里。
 				</p>
 
@@ -72,7 +72,7 @@ const marqueeItems = [
 				<p class="hero__note">
 					<span>纯 Markdown 写作</span>
 					<span>调色板自由换色</span>
-					<span>只登录自己的账号</span>
+					<span>注册自己的账号</span>
 				</p>
 			</div>
 
@@ -186,8 +186,8 @@ const marqueeItems = [
 					<h3>这本日记本正在等第一句话</h3>
 					<p>
 						{setupRequired
-							? "先初始化唯一的站长账号，随后就可以写第一篇日记了。"
-							: "登录自己的账号，写下第一句话吧。哪怕只是「今天天气不错」也很好。"}
+							? "先初始化站长账号，随后就可以写第一篇日记了。"
+							: "注册一个自己的账号，写下第一句话吧。哪怕只是「今天天气不错」也很好。"}
 					</p>
 					<a class="btn btn--primary" href={setupRequired ? "/setup" : writeHref}>
 						{setupRequired ? "去初始化日记本" : writeLabel} <span aria-hidden="true">→</span>
@@ -238,8 +238,8 @@ const marqueeItems = [
 					<div class="about-point">
 						<span class="about-point__icon" aria-hidden="true">KEY</span>
 						<div>
-							<strong>只属于你</strong>
-							<p>整本站只有一个站长账号。日记可以公开在日记本里，也可以设为仅自己可见。</p>
+							<strong>注册就能写</strong>
+							<p>每个人都可以创建自己的账号。公开的日记会收进公共日记本，也可以设为仅自己可见。</p>
 						</div>
 					</div>
 				</div>

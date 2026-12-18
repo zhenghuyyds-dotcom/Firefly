@@ -13,17 +13,17 @@ const updated = Astro.url.searchParams.get("updated") === "1";
 
 <BaseLayout
 	title="账号设置"
-	description="修改 Firefly 日记本的站长账号与密码。"
+	description="修改你的 Firefly 日记账号与密码。"
 	user={user}
 	active="studio"
 >
 	<div class="auth-page account-page">
 		<aside class="auth-aside" aria-labelledby="account-aside-title">
-			<span class="eyebrow"><span class="eyebrow__dot"></span> OWNER ACCOUNT · 账号设置</span>
+			<span class="eyebrow"><span class="eyebrow__dot"></span> ACCOUNT SETTINGS · 账号设置</span>
 			<h1 class="auth-aside__title" id="account-aside-title">把钥匙换成<br /><em>你习惯的那一把</em></h1>
 			<p class="auth-aside__lead">
-				这里只保存一个站长账号。想换一个更好记的账号名，或者把初始化时设置的密码换成自己的，
-				都在右边完成；日记内容不会受影响。
+				想换一个更好记的账号名，或者把现在的密码换成新的，都在右边完成；
+				你写下的日记内容不会受影响。
 			</p>
 			<ul class="auth-points">
 				<li>
