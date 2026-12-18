@@ -49,6 +49,8 @@ export type FontDefinition = {
 			src: string[];
 			weight?: string | number;
 			style?: string;
+			/** CSS unicode-range for a local font subset. */
+			unicodeRange?: string[];
 		}>;
 		[key: string]: unknown;
 	};
