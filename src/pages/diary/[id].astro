@@ -1,0 +1,126 @@
+---
+import NotFoundPage from "@/components/NotFoundPage.astro";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getSessionUser } from "@/lib/auth";
+import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+import { getEntryByPublicId, listPublicEntries } from "@/lib/entries";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { renderMarkdown } from "@/lib/markdown";
+import { isDarkColor } from "@/lib/palette";
+
+const { DB } = getRuntimeEnv();
+await ensureSchema(DB);
+
+const [user, entry, allEntries] = await Promise.all([
+	getSessionUser(DB, Astro.request),
+	(async () => {
+		const id = Astro.params.id;
+		return id ? getEntryByPublicId(DB, id) : null;
+	})(),
+	listPublicEntries(DB, 100),
+]);
+
+if (!entry) {
+	Astro.response.status = 404;
+}
+
+const dark = entry ? isDarkColor(entry.paper_color) : false;
+const paperStyle = entry
+	? [
+			`--paper:${entry.paper_color}`,
+			`--paper-ink:${dark ? "#fffdf5" : "#1b1b1b"}`,
+			`--paper-muted:${dark ? "rgba(255,253,245,.68)" : "rgba(27,27,27,.64)"}`,
+			`--paper-rule:${dark ? "rgba(255,253,245,.2)" : "rgba(27,27,27,.18)"}`,
+			`--paper-soft:${dark ? "rgba(255,253,245,.09)" : "rgba(27,27,27,.06)"}`,
+		].join(";")
+	: "";
+
+const html = entry ? renderMarkdown(entry.content, entry.style) : "";
+const entryIndex = entry ? allEntries.findIndex((item) => item.public_id === entry.public_id) : -1;
+const newer = entryIndex > 0 ? allEntries[entryIndex - 1] : null;
+const older = entryIndex >= 0 && entryIndex < allEntries.length - 1 ? allEntries[entryIndex + 1] : null;
+const styleCount = entry
+	? entry.style.textColors.length + entry.style.highlights.length + entry.style.fontStyles.length
+	: 0;
+---
+
+{entry ? (
+	<BaseLayout
+		title={entry.title}
+		description={entry.excerpt || `Firefly 的日记：${entry.title}`}
+		user={user}
+		active="diary"
+	>
+		<div class="diary-page">
+			<div class="diary-page__deco" aria-hidden="true">
+				<span class="shape shape--ring shape--ring--sky" style="top:110px;left:-46px;width:90px;height:90px;opacity:.85;"></span>
+				<span class="shape shape--square" style="top:72px;right:-12px;background:var(--pink);transform:rotate(11deg);"></span>
+				<span class="shape shape--plus" style="top:36px;right:118px;transform:rotate(8deg);">+</span>
+				<span class="shape shape--dot" style="bottom:90px;right:22px;background:var(--acid);"></span>
+			</div>
+
+			<div class="diary-page__top">
+				<div class="diary-page__top-meta">
+					<a class="btn btn--small btn--ghost" href="/diary/">← 全部日记</a>
+					<span>PAGE {String(Math.max(entryIndex, 0) + 1).padStart(2, "0")} / {String(allEntries.length).padStart(2, "0")}</span>
+					<span>·</span>
+					<span>{formatDate(entry.published_at, "long")}</span>
+				</div>
+				<div class="diary-page__top-actions">
+					{user ? (
+						<>
+							<a class="btn btn--small btn--primary" href={`/studio/edit/${entry.public_id}`}>✎ 编辑这一页</a>
+							<a class="btn btn--small btn--ghost" href="/studio">回到书桌</a>
+						</>
+					) : (
+						<a class="btn btn--small btn--primary" href="/login">登录我的账号</a>
+					)}
+				</div>
+			</div>
+
+			<div class="paper-stage">
+				<article class={`paper-sheet${dark ? " paper-sheet--dark" : ""}`} style={paperStyle}>
+					<div class="diary-article">
+						<header class="diary-article__head">
+							<div class="diary-article__meta">
+								<span class="meta-badge">公开日记</span>
+								<span>{entry.word_count} 字</span>
+								<span>纸张 {entry.paper_color.toUpperCase()}</span>
+							</div>
+							<h1 class="diary-article__title">{entry.title}</h1>
+							<div class="diary-article__dates">
+								<span>写于 {formatDateTime(entry.created_at)}</span>
+								{entry.updated_at !== entry.created_at && <span>最后修改于 {formatDateTime(entry.updated_at)}</span>}
+							</div>
+						</header>
+						<hr class="diary-article__rule" />
+						<div class="prose" set:html={html} />
+						<footer class="diary-article__foot">
+							<span class="diary-article__stamp">FIREFLY DIARY · {formatDate(entry.published_at, "numeric")}</span>
+							<span>— 这一页写到这里 —</span>
+						</footer>
+					</div>
+				</article>
+			</div>
+
+			<div class="diary-page__under">
+				<p class="diary-page__hint">
+					{styleCount > 0
+						? `这一页用了 ${styleCount} 处自定义样式：文字颜色、荧光标记和字体都来自编辑时的调色板。`
+						: "这一页保留了纸张本来的样子。登录站长账号后，可以在书桌里继续编辑它。"}
+				</p>
+				<nav class="diary-page__nav" aria-label="相邻日记">
+					{newer && <a class="btn btn--small btn--ghost" href={`/diary/${newer.public_id}`}>← 更新的一页</a>}
+					<a class="btn btn--small btn--ghost" href="/diary/">全部日记</a>
+					{older && <a class="btn btn--small btn--ghost" href={`/diary/${older.public_id}`}>更早的一页 →</a>}
+				</nav>
+			</div>
+		</div>
+	</BaseLayout>
+) : (
+	<NotFoundPage
+		user={user}
+		title="这一页不在日记本里"
+		message="它可能已经被撕下来收好了，也可能链接里有一个小小的笔误。"
+	/>
+)}

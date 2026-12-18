@@ -1,0 +1,260 @@
+---
+import DiaryCard from "@/components/DiaryCard.astro";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getSessionUser, isSetupRequired } from "@/lib/auth";
+import { countPublicEntries, listPublicEntries } from "@/lib/entries";
+import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+
+const { DB } = getRuntimeEnv();
+await ensureSchema(DB);
+
+const [user, allEntries, totalCount, setupRequired] = await Promise.all([
+	getSessionUser(DB, Astro.request),
+	listPublicEntries(DB, 100),
+	countPublicEntries(DB),
+	isSetupRequired(DB),
+]);
+const latest = allEntries.slice(0, 6);
+const writeHref = user ? "/studio/new" : setupRequired ? "/setup" : "/login";
+const writeLabel = user ? "写今天的日记" : setupRequired ? "布置我的日记本" : "登录写日记";
+const marqueeItems = [
+	"把今天写下来 <b>WRITE IT DOWN</b>",
+	"用调色板换心情 <b>PICK A COLOR</b>",
+	"Markdown 随手写 <b>PLAIN TEXT</b>",
+	"给句子换件衣服 <b>NEW FONT</b>",
+	"只属于你的日记本 <b>NO FEED, NO NOISE</b>",
+	"私密或公开，由你决定 <b>YOUR RULES</b>",
+];
+---
+
+<BaseLayout
+	title="Firefly 日记本 · 把今天写成一张会呼吸的纸"
+	description="Firefly 的私人日记本：用 Markdown 写日记，用调色板给文字换颜色、换字体，也可以换一张喜欢的纸。"
+	user={user}
+	active="home"
+>
+	<div class="home">
+		<section class="hero" aria-labelledby="hero-title">
+			<div class="hero__blob" aria-hidden="true"></div>
+			<div class="hero__content">
+				<div class="hero__badge-row">
+					<span class="eyebrow eyebrow--light">
+						<span class="eyebrow__dot"></span>
+						PRIVATE DIARY · 私人日记本
+					</span>
+					<span class="hero__issue">ISSUE {String(totalCount).padStart(2, "0")} · {new Date().getFullYear()}</span>
+				</div>
+
+				<h1 class="hero-title" id="hero-title">
+					<span class="hero-title__row hero-title__row--one">
+						<span class="hero-title__serif">WRITE</span>
+						<span class="hero-title__solid">IT</span>
+						<span class="hero-title__outline">DOWN.</span>
+					</span>
+					<span class="hero-title__row">
+						<span class="hero-title__block">KEEP</span>
+						<span class="hero-title__serif">IT</span>
+						<span class="hero-title__outline">WEIRD.</span>
+					</span>
+					<span class="hero-title__sticker" aria-hidden="true">NO ALGORITHM<br />JUST DIARY ♥</span>
+				</h1>
+
+				<p class="hero__lead">
+					这里是 <strong>Firefly 的私人日记本</strong>。没有信息流，没有评论，也没有需要打理的花哨栏目。
+					只有一页页用 Markdown 写下的日子：挑一句话，给它换个颜色和字体，再把它好好收进纸里。
+				</p>
+
+				<div class="hero__actions">
+					<a class="btn btn--primary btn--big" href="#latest">翻开日记本 <span aria-hidden="true">↓</span></a>
+					<a class="btn btn--ghost btn--big" href={writeHref}>{writeLabel} <span aria-hidden="true">✎</span></a>
+				</div>
+
+				<p class="hero__note">
+					<span>纯 Markdown 写作</span>
+					<span>调色板自由换色</span>
+					<span>只登录自己的账号</span>
+				</p>
+			</div>
+
+			<div class="hero__collage" aria-hidden="true">
+				<div class="hero__collage-mark">DIARY</div>
+				<div class="shape collage-shape--star">
+					<svg viewBox="0 0 64 64" width="64" height="64" fill="none">
+						<path
+							d="M32 4l7.8 18.6L59 24.8 41.8 39.2 47 59 32 48.4 17 59l5.2-19.8L5 24.8l19.2-2.2L32 4Z"
+							fill="#feca57"
+							stroke="#111111"
+							stroke-width="3.5"
+							stroke-linejoin="round"></path>
+					</svg>
+				</div>
+				<div class="shape collage-shape--circle"></div>
+				<div class="shape collage-shape--dot"></div>
+				<div class="shape collage-shape--squiggle">
+					<svg viewBox="0 0 72 72" width="72" height="72" fill="none">
+						<path
+							d="M4 26c10-24 20-24 30 0s20 24 34 0"
+							stroke="#5f27cd"
+							stroke-width="7"
+							stroke-linecap="round"></path>
+					</svg>
+				</div>
+				<div class="shape collage-shape--pill">EST. 20050621</div>
+				<div class="shape collage-shape--bars"><span></span><span></span><span></span></div>
+
+				<div class="memo-card">
+					<div class="memo-card__tape"></div>
+					<div class="memo-card__top">
+						<span>Dear diary,</span>
+						<span>VOL. {String(totalCount).padStart(2, "0")}</span>
+					</div>
+					<p class="memo-card__label">TODAY'S NOTE</p>
+					<p class="memo-card__quote">
+						<span class="hand">把平凡的日子</span><br />
+						<span class="hl-yellow">写成</span>
+						<span class="ink-coral">会发光的</span>
+						<span class="ink-sky">句子。</span>
+					</p>
+					<p class="memo-card__sign">— 写给今天的自己</p>
+					<div class="memo-card__palette">
+						<div class="memo-card__dots">
+							<span style="background:#ff6b6b"></span>
+							<span style="background:#feca57"></span>
+							<span style="background:#48dbfb"></span>
+							<span style="background:#ff9ff3"></span>
+							<span style="background:#1dd1a1"></span>
+						</div>
+						<small>PICK A COLOR ♥</small>
+					</div>
+				</div>
+
+				<div class="mini-swatch-card">
+					<div class="mini-swatch-card__title"><span>PALETTE</span><span>05 COLORS</span></div>
+					<div class="mini-swatch-card__row">
+						<span></span><span></span><span></span><span></span><span></span>
+					</div>
+					<small>选中文字，给它换一种心情。</small>
+				</div>
+
+				<div class="mini-font-card">
+					<span class="mini-font-card__tag">FONT STYLE</span>
+					<div class="mini-font-card__samples">
+						<span>Aa</span>
+						<span>字</span>
+						<span>Aa</span>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<div class="marquee" aria-hidden="true">
+			<div class="marquee__track">
+				<div class="marquee__group">
+					{marqueeItems.map((item) => (
+						<span set:html={`${item} <i>✦</i>`} />
+					))}
+				</div>
+				<div class="marquee__group">
+					{marqueeItems.map((item) => (
+						<span set:html={`${item} <i>✦</i>`} />
+					))}
+				</div>
+			</div>
+		</div>
+
+		<section class="section" id="latest" aria-labelledby="latest-title">
+			<div class="section-head">
+				<div class="section-head__title-wrap">
+					<span class="eyebrow"><span class="eyebrow__dot"></span> LATEST PAGES · 最近几页</span>
+					<h2 id="latest-title">最近写下的 <em>几页</em></h2>
+				</div>
+				<p class="section-head__sub">
+					每一页都是一张会呼吸的纸。点开它，看看那天发生了什么，也看看当时给句子挑了什么颜色。
+				</p>
+				<span class="section-head__meta">共 {totalCount} 页 · 按时间倒序</span>
+			</div>
+
+			{latest.length > 0 ? (
+				<div class="diary-grid">
+					{latest.map((entry, index) => (
+						<DiaryCard entry={entry} index={index} />
+					))}
+				</div>
+			) : (
+				<div class="empty-state">
+					<div class="empty-state__face" aria-hidden="true">:)</div>
+					<h3>这本日记本正在等第一句话</h3>
+					<p>
+						{setupRequired
+							? "先初始化唯一的站长账号，随后就可以写第一篇日记了。"
+							: "登录自己的账号，写下第一句话吧。哪怕只是「今天天气不错」也很好。"}
+					</p>
+					<a class="btn btn--primary" href={setupRequired ? "/setup" : writeHref}>
+						{setupRequired ? "去初始化日记本" : writeLabel} <span aria-hidden="true">→</span>
+					</a>
+				</div>
+			)}
+
+			{allEntries.length > 6 && (
+				<div style="display:flex;justify-content:center;margin-top:38px;">
+					<a class="btn btn--ghost btn--big" href="/diary/">翻开全部 {totalCount} 页 <span aria-hidden="true">→</span></a>
+				</div>
+			)}
+		</section>
+
+		<section class="about-strip" id="about" aria-labelledby="about-strip-title">
+			<div class="about-strip__inner">
+				<div>
+					<span class="eyebrow"><span class="eyebrow__dot"></span> HOW IT WORKS · 怎么玩</span>
+					<h2 id="about-strip-title">一张纸，几种颜色，<br />和<em>只属于你的字</em>。</h2>
+					<p class="about-strip__lead">
+						不需要研究排版软件，也不用被模板绑住。用最顺手的 Markdown 写下内容，再用编辑器里的调色板，把重要的句子、喜欢的字体和今天的纸张颜色慢慢挑出来。
+					</p>
+					<a class="btn btn--primary" href={writeHref}>开始写一页 <span aria-hidden="true">→</span></a>
+				</div>
+
+				<div class="about-points">
+					<div class="about-point">
+						<span class="about-point__icon" aria-hidden="true">MD</span>
+						<div>
+							<strong>Markdown 写作</strong>
+							<p>标题、列表、待办、引用、表格、代码块，左边写，右边实时预览。</p>
+						</div>
+					</div>
+					<div class="about-point">
+						<span class="about-point__icon" aria-hidden="true">CLR</span>
+						<div>
+							<strong>调色板换色</strong>
+							<p>选中一句话换文字颜色，或者加一笔荧光标记；整张纸的底色也能换。</p>
+						</div>
+					</div>
+					<div class="about-point">
+						<span class="about-point__icon" aria-hidden="true">FNT</span>
+						<div>
+							<strong>字体随心挑</strong>
+							<p>衬线、等宽、手写、醒目，选中文字就能试，不喜欢可以随时清掉。</p>
+						</div>
+					</div>
+					<div class="about-point">
+						<span class="about-point__icon" aria-hidden="true">KEY</span>
+						<div>
+							<strong>只属于你</strong>
+							<p>整本站只有一个站长账号。日记可以公开在日记本里，也可以设为仅自己可见。</p>
+						</div>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section class="cta-banner" aria-labelledby="home-cta-title">
+			<div class="cta-banner__copy">
+				<h2 id="home-cta-title">今天，也值得被写下来。</h2>
+				<p>不用等特别的日子，也不用写得完美。打开一张空白的纸，第一句话落下去，这一天就有了形状。</p>
+			</div>
+			<div class="cta-banner__actions">
+				<a class="btn btn--secondary btn--big" href={writeHref}>{writeLabel} <span aria-hidden="true">→</span></a>
+				<a class="btn btn--ghost btn--big" href="/diary/">翻翻以前的日记</a>
+			</div>
+		</section>
+	</div>
+</BaseLayout>

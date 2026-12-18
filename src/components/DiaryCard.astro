@@ -1,0 +1,58 @@
+---
+import type { Entry } from "@/lib/entries";
+import { formatDate } from "@/lib/format";
+import { isDarkColor } from "@/lib/palette";
+
+interface Props {
+	entry: Entry;
+	index: number;
+}
+
+const { entry, index } = Astro.props;
+const dark = isDarkColor(entry.paper_color);
+const paperStyle = [
+	`--paper:${entry.paper_color}`,
+	`--paper-ink:${dark ? "#fffdf5" : "#1b1b1b"}`,
+	`--paper-muted:${dark ? "rgba(255,253,245,.68)" : "rgba(27,27,27,.64)"}`,
+	`--paper-rule:${dark ? "rgba(255,253,245,.19)" : "rgba(17,17,17,.17)"}`,
+].join(";");
+
+const fallbackDots = ["#dfff2e", "#ff9ff3", "#48dbfb", "#feca57"];
+const dots: string[] = [];
+for (const color of [
+	entry.paper_color,
+	...entry.style.highlights.map((rule) => rule.color),
+	...entry.style.textColors.map((rule) => rule.color),
+	...fallbackDots,
+]) {
+	if (color && !dots.includes(color) && dots.length < 4) dots.push(color);
+}
+---
+
+<a
+	class="diary-card"
+	href={`/diary/${entry.public_id}`}
+	style={paperStyle}
+	aria-label={`阅读日记：${entry.title}`}
+>
+	<span class="diary-card__tape" aria-hidden="true"></span>
+	<div class="diary-card__paper">
+		<div class="diary-card__meta">
+			<span class="diary-card__no">PAGE {String(index + 1).padStart(2, "0")}</span>
+			<span>{formatDate(entry.published_at, "short")}</span>
+		</div>
+		<h3 class="diary-card__title">{entry.title}</h3>
+		<p class="diary-card__excerpt">{entry.excerpt || "（这一页还没有正文）"}</p>
+		<div class="diary-card__palette" aria-hidden="true">
+			{dots.map((color) => <span style={`background:${color}`}></span>)}
+			<small>{entry.word_count} 字</small>
+		</div>
+	</div>
+	<div class="diary-card__foot">
+		<span>翻开这一页</span>
+		<span class="diary-card__more">
+			<small>{formatDate(entry.published_at, "numeric")}</small>
+			<i aria-hidden="true">→</i>
+		</span>
+	</div>
+</a>

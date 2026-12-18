@@ -1,0 +1,30 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+interface Props {
+	user?: { username: string } | null;
+	title?: string;
+	message?: string;
+}
+
+const {
+	user = null,
+	title = "这一页走丢了",
+	message = "可能是链接写错了，或者这一页已经被撕下来收进了抽屉里。",
+} = Astro.props;
+---
+
+<BaseLayout title={title} user={user}>
+	<section class="section" style="max-width:900px;">
+		<div class="empty-state">
+			<div class="empty-state__face" aria-hidden="true">404 :(</div>
+			<h3>{title}</h3>
+			<p>{message}</p>
+			<div style="display:flex;justify-content:center;flex-wrap:wrap;gap:12px;">
+				<a class="btn btn--primary" href="/">回到首页 <span aria-hidden="true">→</span></a>
+				<a class="btn btn--ghost" href="/diary/">翻开日记本</a>
+				{user && <a class="btn btn--ghost" href="/studio">回到我的书桌</a>}
+			</div>
+		</div>
+	</section>
+</BaseLayout>

@@ -1,0 +1,31 @@
+---
+import StudioDashboard from "@/components/StudioDashboard.svelte";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getSessionUser } from "@/lib/auth";
+import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+import { listAllEntries } from "@/lib/entries";
+
+const { DB } = getRuntimeEnv();
+await ensureSchema(DB);
+const user = await getSessionUser(DB, Astro.request);
+if (!user) return Astro.redirect("/login?next=%2Fstudio");
+
+const entries = await listAllEntries(DB);
+---
+
+<BaseLayout title="我的书桌" description="Firefly 的站长书桌：管理全部日记。" user={user} active="studio">
+	<StudioDashboard
+		entries={entries.map((entry) => ({
+			public_id: entry.public_id,
+			title: entry.title,
+			excerpt: entry.excerpt,
+			word_count: entry.word_count,
+			paper_color: entry.paper_color,
+			status: entry.status,
+			created_at: entry.created_at,
+			updated_at: entry.updated_at,
+		}))}
+		user={{ username: user.username }}
+		client:load
+	/>
+</BaseLayout>

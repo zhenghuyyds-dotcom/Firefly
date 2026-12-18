@@ -1,0 +1,70 @@
+---
+import DiaryCard from "@/components/DiaryCard.astro";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getSessionUser, isSetupRequired } from "@/lib/auth";
+import { countPublicEntries, listPublicEntries } from "@/lib/entries";
+import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+
+const { DB } = getRuntimeEnv();
+await ensureSchema(DB);
+
+const [user, entries, totalCount, setupRequired] = await Promise.all([
+	getSessionUser(DB, Astro.request),
+	listPublicEntries(DB, 100),
+	countPublicEntries(DB),
+	isSetupRequired(DB),
+]);
+---
+
+<BaseLayout
+	title="日记本"
+	description="Firefly 的全部公开日记，按时间倒序排列。"
+	user={user}
+	active="diary"
+>
+	<section class="page-hero">
+		<div class="page-hero__row">
+			<div>
+				<span class="eyebrow"><span class="eyebrow__dot"></span> THE WHOLE NOTEBOOK · 全部日记</span>
+				<h1>把日子 <em>一页页</em> 收好</h1>
+				<p class="page-hero__lead">
+					这里按时间倒序放着公开的日记。每张卡片都是一页纸，点开就能读到那天的原文，以及当时为句子挑的颜色。
+				</p>
+			</div>
+			<div class="page-hero__stamp" aria-label={`共 ${totalCount} 页公开日记`}>
+				<strong>{String(totalCount).padStart(2, "0")}</strong>
+				<span>PUBLIC PAGES</span>
+			</div>
+		</div>
+		<div class="page-hero__line"></div>
+	</section>
+
+	<div class="archive-note">
+		<span><i class="archive-dot" aria-hidden="true"></i> 按时间倒序</span>
+		<span>共 {totalCount} 页公开日记</span>
+		{user && <span>· 私密日记只在我的书桌里</span>}
+	</div>
+
+	<section class="section section--tight" aria-label="公开日记列表">
+		{entries.length > 0 ? (
+			<div class="diary-grid">
+				{entries.map((entry, index) => (
+					<DiaryCard entry={entry} index={index} />
+				))}
+			</div>
+		) : (
+			<div class="empty-state">
+				<div class="empty-state__face" aria-hidden="true">:)</div>
+				<h3>日记本还是空白的</h3>
+				<p>
+					{setupRequired
+						? "先布置好站长账号，再写下第一天的故事。"
+						: "公开的日记会出现在这里。现在登录，去写下第一篇吧。"}
+				</p>
+				<a class="btn btn--primary" href={user ? "/studio/new" : setupRequired ? "/setup" : "/login"}>
+					{user ? "写一篇新日记" : setupRequired ? "去初始化日记本" : "登录写日记"} <span aria-hidden="true">→</span>
+				</a>
+			</div>
+		)}
+	</section>
+</BaseLayout>

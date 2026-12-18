@@ -1,0 +1,209 @@
+import rehypeStringify from "rehype-stringify";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
+import sanitizeHtml from "sanitize-html";
+import { unified } from "unified";
+import { FONT_FAMILY_CSS } from "./palette";
+import { type CleanStyleRules, EMPTY_STYLE_RULES, type StyledRun, styledRuns } from "./style-rules";
+
+type MdNode = {
+	type: string;
+	value?: string;
+	children?: MdNode[];
+	position?: {
+		start?: { offset?: number };
+		end?: { offset?: number };
+	};
+	data?: {
+		hName?: string;
+		hProperties?: Record<string, unknown>;
+	};
+};
+
+function runToMdast(run: StyledRun): MdNode {
+	let node: MdNode = { type: "text", value: run.text };
+	if (run.color) {
+		node = {
+			type: "diaryTextStyle",
+			data: {
+				hName: "span",
+				hProperties: { className: ["diary-text"], style: `color:${run.color}` },
+			},
+			children: [node],
+		};
+	}
+	if (run.font) {
+		node = {
+			type: "diaryFontStyle",
+			data: {
+				hName: "span",
+				hProperties: { "data-ff": run.font, style: `font-family:${fontFamilyFor(run.font)}` },
+			},
+			children: [node],
+		};
+	}
+	if (run.highlight) {
+		node = {
+			type: "diaryHighlight",
+			data: {
+				hName: "mark",
+				hProperties: {
+					className: ["diary-mark"],
+					style: `background-color:${run.highlight}`,
+				},
+			},
+			children: [node],
+		};
+	}
+	return node;
+}
+
+function fontFamilyFor(font: NonNullable<StyledRun["font"]>): string {
+	return FONT_FAMILY_CSS[font];
+}
+
+function transformTextNodes(node: MdNode, rules: CleanStyleRules): void {
+	if (!node.children || node.type === "code" || node.type === "inlineCode") return;
+
+	for (let index = 0; index < node.children.length; index++) {
+		const child = node.children[index];
+		if (child.type === "text" && typeof child.value === "string") {
+			const offset = child.position?.start?.offset;
+			const hasStyles =
+				rules.textColors.length + rules.fontStyles.length + rules.highlights.length > 0;
+			if (!hasStyles) continue;
+			const runs = styledRuns(child.value, offset ?? 0, rules, {
+				applyHighlights: offset !== undefined,
+			});
+			if (runs.some((run) => run.color || run.font || run.highlight)) {
+				const replacement = runs.map(runToMdast);
+				node.children.splice(index, 1, ...replacement);
+				index += replacement.length - 1;
+			}
+			continue;
+		}
+		transformTextNodes(child, rules);
+	}
+}
+
+const sanitizeOptions: sanitizeHtml.IOptions = {
+	allowedTags: [
+		"h1",
+		"h2",
+		"h3",
+		"h4",
+		"h5",
+		"h6",
+		"p",
+		"br",
+		"hr",
+		"blockquote",
+		"ul",
+		"ol",
+		"li",
+		"strong",
+		"b",
+		"em",
+		"i",
+		"del",
+		"s",
+		"u",
+		"mark",
+		"code",
+		"pre",
+		"span",
+		"a",
+		"img",
+		"table",
+		"thead",
+		"tbody",
+		"tr",
+		"th",
+		"td",
+		"input",
+	],
+	nonTextTags: [
+		"script",
+		"style",
+		"textarea",
+		"option",
+		"noscript",
+		"iframe",
+		"object",
+		"embed",
+		"svg",
+		"math",
+		"template",
+	],
+	allowedAttributes: {
+		a: ["href", "title", "target", "rel"],
+		img: ["src", "alt", "title", "loading", "decoding"],
+		code: ["class"],
+		span: ["class", "style", "data-ff"],
+		mark: ["class", "style"],
+		input: ["type", "checked", "disabled"],
+		th: ["align"],
+		td: ["align"],
+		ol: ["start"],
+	},
+	allowedStyles: {
+		"*": {
+			color: [/^#[0-9a-f]{6}$/i],
+			"background-color": [/^#[0-9a-f]{6}$/i],
+			"font-family": [/^[A-Za-z0-9\s,'"-]+$/],
+		},
+	},
+	allowedSchemes: ["http", "https", "mailto"],
+	allowedSchemesByTag: {
+		img: ["http", "https"],
+		a: ["http", "https", "mailto"],
+	},
+	allowProtocolRelative: false,
+	disallowedTagsMode: "discard",
+	transformTags: {
+		a: (tagName, attribs) => {
+			const href = attribs.href ?? "";
+			if (/^https?:\/\//i.test(href)) {
+				return {
+					tagName,
+					attribs: {
+						...attribs,
+						target: "_blank",
+						rel: "noopener noreferrer nofollow",
+					},
+				};
+			}
+			return { tagName, attribs };
+		},
+		img: (tagName, attribs) => ({
+			tagName,
+			attribs: { ...attribs, loading: "lazy", decoding: "async" },
+		}),
+	},
+};
+
+/**
+ * Render Markdown to safe HTML, then apply diary styling rules to text nodes.
+ * Highlight positions are raw Markdown offsets, resolved on mdast text nodes
+ * so fenced code, inline code, and Markdown syntax stay intact.
+ */
+export function renderMarkdown(
+	content: string,
+	rules: CleanStyleRules = EMPTY_STYLE_RULES,
+): string {
+	const source = typeof content === "string" ? content : "";
+	if (!source.trim()) return "";
+
+	const file = unified()
+		.use(remarkParse)
+		.use(remarkGfm)
+		.use(() => (tree: unknown) => {
+			transformTextNodes(tree as MdNode, rules);
+		})
+		.use(remarkRehype)
+		.use(rehypeStringify)
+		.processSync(source);
+
+	return sanitizeHtml(String(file), sanitizeOptions);
+}

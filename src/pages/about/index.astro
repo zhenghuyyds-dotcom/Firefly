@@ -1,0 +1,70 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getSessionUser, isSetupRequired } from "@/lib/auth";
+import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+
+const { DB } = getRuntimeEnv();
+await ensureSchema(DB);
+const [user, setupRequired] = await Promise.all([
+	getSessionUser(DB, Astro.request),
+	isSetupRequired(DB),
+]);
+const writeHref = user ? "/studio/new" : setupRequired ? "/setup" : "/login";
+---
+
+<BaseLayout
+	title="关于这本日记本"
+	description="Firefly 日记本是一本只属于站长的 Markdown 日记本，可以换文字颜色、字体和纸张背景。"
+	user={user}
+	active="about"
+>
+	<div class="about-page">
+		<span class="eyebrow"><span class="eyebrow__dot"></span> ABOUT THIS DIARY · 关于</span>
+		<h1>一本 <em>只写给自己</em><br />的日记本。</h1>
+		<p class="about-page__lead">
+			这里曾经是 Firefly 的个人站，现在被收拾成了一本简单的日记本。没有文章系统、评论、友链、搜索或别的需要照顾的栏目；
+			留下来的只有一件事：登录自己的账号，用 Markdown 把今天写下来。
+		</p>
+
+		<div class="about-grid">
+			<article class="about-card">
+				<span class="about-card__num" aria-hidden="true">01</span>
+				<h2>Markdown 写作</h2>
+				<p>
+					左边写纯文本，右边实时预览。标题、加粗、斜体、删除线、引用、列表、待办、表格、链接和代码块都能直接用，也可以从工具栏点一下插入。
+				</p>
+			</article>
+			<article class="about-card">
+				<span class="about-card__num" aria-hidden="true">02</span>
+				<h2>调色板换心情</h2>
+				<p>
+					选中一段文字，就能在调色板里挑一个文字颜色或荧光标记颜色，也可以换成衬线、等宽、手写或醒目的字体。整张纸的背景颜色同样能换。
+				</p>
+			</article>
+			<article class="about-card">
+				<span class="about-card__num" aria-hidden="true">03</span>
+				<h2>公开或私密</h2>
+				<p>
+					每一篇日记都能自己决定：放进公开的日记本，或者设成仅自己可见。私密日记不会出现在首页、日记本列表和相邻日记里。
+				</p>
+			</article>
+		</div>
+
+		<pre class="about-code" aria-label="Markdown 示例"># 今天的小事
+
+**开心** 的事用 *橙色* 记下来，给重要的句子加一点 **荧光标记**。
+
+&gt; 生活不是等待风暴过去，而是学会在雨中给自己挑一个颜色。
+
+- [x] 写下一件值得记住的小事
+- [ ] 明天记得早点睡</pre>
+
+		<div class="about-actions">
+			<a class="btn btn--primary btn--big" href={writeHref}>
+				{user ? "写今天的日记" : setupRequired ? "布置我的日记本" : "登录写日记"} <span aria-hidden="true">→</span>
+			</a>
+			<a class="btn btn--ghost btn--big" href="/diary/">翻开日记本</a>
+			{user && <a class="btn btn--ghost btn--big" href="/studio">回到我的书桌</a>}
+		</div>
+	</div>
+</BaseLayout>

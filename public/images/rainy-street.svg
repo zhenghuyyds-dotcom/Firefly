@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">雨后的街角</title>
+  <desc id="desc">一间亮着暖灯的小店，一只橘猫蹲在屋檐下躲雨，湿漉漉的街道映着灯光和一把珊瑚色的伞。</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2858"/>
+      <stop offset=".55" stop-color="#7567b8"/>
+      <stop offset="1" stop-color="#ffb7cf"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4361a8"/>
+      <stop offset=".45" stop-color="#263a72"/>
+      <stop offset="1" stop-color="#151b3b"/>
+    </linearGradient>
+    <linearGradient id="window" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff6b8"/>
+      <stop offset="1" stop-color="#ffb74d"/>
+    </linearGradient>
+    <pattern id="rain" width="58" height="72" patternUnits="userSpaceOnUse" patternTransform="rotate(14)">
+      <path d="M16 6v24" stroke="#fffdf5" stroke-width="3" stroke-linecap="round" opacity=".38"/>
+      <path d="M44 40v18" stroke="#dfff2e" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>
+    </pattern>
+  </defs>
+
+  <!-- purple-pink Memphis evening sky -->
+  <rect width="1200" height="720" fill="url(#sky)"/>
+  <circle cx="968" cy="140" r="88" fill="#ff9ff3" stroke="#111" stroke-width="7"/>
+  <circle cx="938" cy="114" r="15" fill="#feca57"/>
+  <circle cx="1002" cy="154" r="20" fill="#48dbfb"/>
+  <path d="M0 0h420l-180 232H0Z" fill="#5f27cd" opacity=".36"/>
+  <path d="M96 96l36-22 36 22-14 42h-44Z" fill="#dfff2e" stroke="#111" stroke-width="6"/>
+  <g fill="none" stroke="#fffdf5" stroke-width="6" stroke-linecap="round" opacity=".8">
+    <path d="M690 80c26-26 52-26 78 0s52 26 78 0"/>
+    <path d="M655 118c22-22 44-22 66 0s44 22 66 0"/>
+  </g>
+  <g fill="#111">
+    <path d="M70 190l14 34 34 14-34 14-14 34-14-34-34-14 34-14Z"/>
+    <path d="M1100 270l10 24 24 10-24 10-10 24-10-24-24-10 24-10Z" fill="#dfff2e" stroke="#111" stroke-width="4"/>
+  </g>
+
+  <!-- rain overlay -->
+  <rect width="1200" height="720" fill="url(#rain)"/>
+
+  <!-- background buildings -->
+  <g stroke="#111" stroke-width="7" stroke-linejoin="round">
+    <path d="M84 260h210v270H84Z" fill="#6c5ce7"/>
+    <path d="M52 260l138-82 138 82Z" fill="#ff6b6b"/>
+    <path d="M300 184h260v346H300Z" fill="#feca57"/>
+    <path d="M277 184h306v50H277Z" fill="#111"/>
+    <path d="M300 184l54-64h152l54 64Z" fill="#48dbfb"/>
+    <path d="M836 246h300v284H836Z" fill="#ff9ff3"/>
+    <path d="M812 246h348v46H812Z" fill="#111"/>
+  </g>
+  <g stroke="#111" stroke-width="6">
+    <rect x="132" y="304" width="86" height="82" rx="8" fill="#48dbfb"/>
+    <path d="M175 304v82M132 345h86" />
+    <rect x="574" y="300" width="268" height="232" rx="10" fill="#fff6e5"/>
+    <rect x="882" y="324" width="86" height="82" rx="8" fill="#a7f3d0"/>
+    <rect x="1016" y="324" width="86" height="82" rx="8" fill="#ff6b6b"/>
+  </g>
+  <path d="M580 302h256l36 62H544Z" fill="#ff6b6b" stroke="#111" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M572 303l24 60M634 303l12 60M696 303l0 60M758 303l-12 60M820 303l-24 60" fill="none" stroke="#fffdf5" stroke-width="20"/>
+  <path d="M572 303l24 60M634 303l12 60M696 303l0 60M758 303l-12 60M820 303l-24 60" fill="none" stroke="#111" stroke-width="5"/>
+
+  <!-- shop front -->
+  <rect x="566" y="368" width="150" height="164" fill="#111"/>
+  <rect x="578" y="380" width="126" height="140" fill="url(#window)" stroke="#fffdf5" stroke-width="5"/>
+  <path d="M641 380v140M578 448h126" stroke="#111" stroke-width="6"/>
+  <g fill="#ff6b6b" stroke="#111" stroke-width="4">
+    <circle cx="606" cy="472" r="14"/>
+    <circle cx="676" cy="470" r="14" fill="#dfff2e"/>
+    <rect x="590" y="496" width="46" height="22" rx="6" fill="#5f27cd"/>
+    <rect x="650" y="496" width="42" height="22" rx="6" fill="#1dd1a1"/>
+  </g>
+  <path d="M716 532V410h112v122Z" fill="#2d2350" stroke="#111" stroke-width="7"/>
+  <rect x="730" y="420" width="84" height="82" rx="6" fill="#ffd166" stroke="#111" stroke-width="5"/>
+  <g fill="#111">
+    <path d="M752 460l20-18 20 18-20 18Z"/>
+  </g>
+  <circle cx="752" cy="531" r="6" fill="#dfff2e"/>
+
+  <!-- hanging sign -->
+  <path d="M560 320v-72h188" fill="none" stroke="#111" stroke-width="8" stroke-linecap="round"/>
+  <g transform="rotate(-3 692 244)">
+    <rect x="640" y="216" width="124" height="54" rx="8" fill="#dfff2e" stroke="#111" stroke-width="6"/>
+    <text x="702" y="251" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="22" font-weight="900" fill="#111">OPEN</text>
+  </g>
+  <g transform="rotate(5 944 230)">
+    <rect x="886" y="202" width="116" height="52" rx="6" fill="#fffdf5" stroke="#111" stroke-width="6"/>
+    <text x="944" y="237" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="26" font-weight="900" fill="#111">24H</text>
+  </g>
+
+  <!-- road and sidewalk -->
+  <path d="M0 548h402l112 24h316l92-24h278v172H0Z" fill="#e6e1ff" stroke="#111" stroke-width="7"/>
+  <path d="M0 610h1200v110H0Z" fill="url(#road)" stroke="#111" stroke-width="7"/>
+  <path d="M0 584h1200" stroke="#111" stroke-width="6"/>
+  <g stroke="#fffdf5" stroke-width="9" stroke-linecap="round" opacity=".8">
+    <path d="M86 656h122M314 656h122M542 656h122M770 656h122M998 656h122"/>
+  </g>
+
+  <!-- puddle mirrors -->
+  <ellipse cx="428" cy="630" rx="126" ry="34" fill="#48dbfb" opacity=".55"/>
+  <ellipse cx="814" cy="626" rx="160" ry="38" fill="#ff9ff3" opacity=".4"/>
+  <g fill="none" stroke="#fffdf5" stroke-width="5" stroke-linecap="round" opacity=".85">
+    <path d="M324 630h72M370 642h96M752 626h104M780 640h92"/>
+  </g>
+
+  <!-- storefront step and awning shade -->
+  <rect x="546" y="540" width="308" height="22" rx="6" fill="#5f27cd" stroke="#111" stroke-width="7"/>
+
+  <!-- cat sheltering under the eave -->
+  <g transform="translate(834 482)" stroke="#111" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M28 88c-18-34 2-76 38-76 40 0 64 40 46 80Z" fill="#ff9f43"/>
+    <path d="M50 26l-8-26 27 14Z" fill="#ff9f43"/>
+    <path d="M92 26l10-26-28 14Z" fill="#ff9f43"/>
+    <path d="M50 20l-2-7 9 5ZM99 20l2-7-9 5Z" fill="#ffb7cf"/>
+    <path d="M60 52c5-6 12-6 17 0M98 52c-5-6-12-6-17 0" fill="none"/>
+    <path d="M78 64l6 5-6 5-6-5Z" fill="#ff6b6b"/>
+    <path d="M78 74c-2 7-10 8-13 2M78 74c2 7 10 8 13 2" fill="none"/>
+    <path d="M20 74h-24M26 84h-24M128 78h26M124 88h26" fill="none"/>
+    <path d="M28 88c0 10 8 13 18 13h43c10 0 18-5 18-13Z" fill="#fffdf5"/>
+  </g>
+
+  <!-- umbrella walker -->
+  <g transform="translate(250 386)">
+    <path d="M76 148v126" stroke="#111" stroke-width="7" stroke-linecap="round"/>
+    <path d="M76 272c0 14 18 16 22 4" fill="none" stroke="#111" stroke-width="7" stroke-linecap="round"/>
+    <path d="M-28 142C-2 56 94 14 182 110c-32-12-58 6-71 32-14-34-56-38-69 0-14-34-46-38-70 0Z" fill="#ff6b6b" stroke="#111" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M76 30v112" stroke="#111" stroke-width="6"/>
+    <path d="M42 158c22-30 68-30 90 0l10 74H32Z" fill="#dfff2e" stroke="#111" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M56 234l-20 60M108 234l28 60" stroke="#111" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="78" cy="130" r="24" fill="#ffe0c2" stroke="#111" stroke-width="7"/>
+    <path d="M56 126c6-24 40-28 48 0-14-10-34-10-48 0Z" fill="#5f27cd" stroke="#111" stroke-width="6"/>
+  </g>
+
+  <!-- lamp post -->
+  <g stroke="#111" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1098 570V222" fill="none"/>
+    <path d="M1098 222h-88" fill="none"/>
+    <path d="M1036 222v24" fill="none"/>
+    <path d="M1050 558h96" fill="none"/>
+  </g>
+  <path d="M976 246h84l-18 46h-48Z" fill="#feca57" stroke="#111" stroke-width="7" stroke-linejoin="round"/>
+  <ellipse cx="1018" cy="330" rx="82" ry="26" fill="#feca57" opacity=".28"/>
+
+  <!-- grounded foreground accents -->
+  <g stroke="#111" stroke-width="5" stroke-linejoin="round">
+    <path d="M108 584l20-40 36 10-8 34Z" fill="#dfff2e"/>
+    <path d="M668 580l28-22 28 26-34 18Z" fill="#ff9ff3"/>
+    <path d="M936 574l20-24 26 18-24 24Z" fill="#1dd1a1"/>
+  </g>
+  <g fill="#fffdf5" opacity=".7">
+    <circle cx="486" cy="196" r="5"/><circle cx="760" cy="164" r="4"/><circle cx="862" cy="108" r="5"/>
+    <circle cx="118" cy="510" r="4"/><circle cx="996" cy="460" r="4"/><circle cx="520" cy="80" r="4"/>
+  </g>
+</svg>

@@ -1,0 +1,72 @@
+---
+import SetupForm from "@/components/SetupForm.svelte";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getSessionUser, isSetupRequired } from "@/lib/auth";
+import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+import { safeNextPath } from "@/lib/http";
+
+const next = safeNextPath(Astro.url.searchParams.get("next"), "/studio");
+const { DB, SETUP_CODE } = getRuntimeEnv();
+await ensureSchema(DB);
+
+const [user, setupRequired] = await Promise.all([
+	getSessionUser(DB, Astro.request),
+	isSetupRequired(DB),
+]);
+if (!setupRequired) {
+	return Astro.redirect(user ? "/studio" : "/login");
+}
+---
+
+<BaseLayout
+	title="初始化日记本"
+	description="设置唯一的站长账号，开始使用 Firefly 日记本。"
+	user={null}
+	active="login"
+>
+	<div class="auth-page">
+		<aside class="auth-aside" aria-labelledby="setup-aside-title">
+			<span class="eyebrow"><span class="eyebrow__dot"></span> FIRST RUN · 只做一次</span>
+			<h1 class="auth-aside__title" id="setup-aside-title">先把书桌<br /><em>布置好</em></h1>
+			<p class="auth-aside__lead">
+				这本日记本还没有主人。花一分钟设置唯一的站长账号，之后无论是写日记还是改颜色，都从这里登录。
+			</p>
+			<ul class="auth-points">
+				<li>
+					<span class="auth-points__num" aria-hidden="true">01</span>
+					<span><strong>创建一个站长账号。</strong> 账号和密码只有你自己知道，密码至少 8 位。</span>
+				</li>
+				<li>
+					<span class="auth-points__num" aria-hidden="true">02</span>
+					<span><strong>初始化只能进行一次。</strong> 完成后，这里不会再有第二个注册入口。</span>
+				</li>
+				<li>
+					<span class="auth-points__num" aria-hidden="true">03</span>
+					<span><strong>准备好空白纸张。</strong> 登录成功后，就能去书桌写第一篇日记。</span>
+				</li>
+			</ul>
+
+			<div class="auth-aside__doodle" aria-hidden="true">
+				<span class="shape shape--ring"></span>
+				<span class="shape shape--plus">+</span>
+				<span class="shape shape--square"></span>
+				<span class="shape shape--eye"></span>
+				<span class="doodle-text">ONCE UPON<br />A DIARY</span>
+			</div>
+		</aside>
+
+		<section class="auth-card" aria-labelledby="setup-card-title">
+			<div class="auth-card__head">
+				<div>
+					<span class="eyebrow"><span class="eyebrow__dot"></span> SET UP</span>
+					<h2 id="setup-card-title">初始化你的日记本</h2>
+				</div>
+				<span class="auth-card__badge">ONLY ONCE</span>
+			</div>
+			<p class="setup-note">
+				<strong>这是第一次打开这本日记本。</strong> 请设置一个你记得住的账号和密码；初始化完成后，站点不会再次开放注册。
+			</p>
+			<SetupForm next={next} setupCodeRequired={Boolean(SETUP_CODE)} client:load />
+		</section>
+	</div>
+</BaseLayout>

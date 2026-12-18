@@ -1,0 +1,46 @@
+---
+import DiaryEditor from "@/components/DiaryEditor.svelte";
+import NotFoundPage from "@/components/NotFoundPage.astro";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getSessionUser } from "@/lib/auth";
+import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+import { getEntryByPublicId, isValidPublicId } from "@/lib/entries";
+
+const { DB } = getRuntimeEnv();
+await ensureSchema(DB);
+const user = await getSessionUser(DB, Astro.request);
+const id = Astro.params.id;
+if (!user) {
+	return Astro.redirect(`/login?next=${encodeURIComponent(`/studio/edit/${id ?? ""}`)}`);
+}
+
+const entry = id && isValidPublicId(id) ? await getEntryByPublicId(DB, id, { includePrivate: true }) : null;
+if (!entry) {
+	Astro.response.status = 404;
+}
+---
+
+{entry ? (
+	<BaseLayout title={`编辑：${entry.title}`} description="修改这篇日记。" user={user} active="studio">
+		<DiaryEditor
+			entry={{
+				public_id: entry.public_id,
+				title: entry.title,
+				content: entry.content,
+				paper_color: entry.paper_color,
+				style: entry.style,
+				status: entry.status,
+				created_at: entry.created_at,
+				updated_at: entry.updated_at,
+			}}
+			userName={user.username}
+			client:load
+		/>
+	</BaseLayout>
+) : (
+	<NotFoundPage
+		user={user}
+		title="没有找到这篇日记"
+		message="它可能已经被删除了，或者地址里有一处小小的笔误。回到书桌看看其他日记吧。"
+	/>
+)}

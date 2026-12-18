@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Firefly 日记本</title>
+  <rect x="8" y="7" width="47" height="47" rx="10" fill="#111111"/>
+  <rect x="5" y="5" width="46" height="46" rx="10" fill="#dfff2e" stroke="#111111" stroke-width="4"/>
+  <path d="M17 15h24v8H26v6h12v8H26v12h-9V15Z" fill="#111111"/>
+  <circle cx="47" cy="47" r="11" fill="#ff6b6b" stroke="#111111" stroke-width="4"/>
+  <path d="M47 39.5l2.1 5.4 5.4 2.1-5.4 2.1L47 54.5l-2.1-5.4-5.4-2.1 5.4-2.1L47 39.5Z" fill="#fffdf5"/>
+</svg>

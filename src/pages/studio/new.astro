@@ -1,0 +1,15 @@
+---
+import DiaryEditor from "@/components/DiaryEditor.svelte";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getSessionUser } from "@/lib/auth";
+import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+
+const { DB } = getRuntimeEnv();
+await ensureSchema(DB);
+const user = await getSessionUser(DB, Astro.request);
+if (!user) return Astro.redirect("/login?next=%2Fstudio%2Fnew");
+---
+
+<BaseLayout title="写新日记" description="写一篇新的 Markdown 日记。" user={user} active="studio">
+	<DiaryEditor userName={user.username} client:load />
+</BaseLayout>
