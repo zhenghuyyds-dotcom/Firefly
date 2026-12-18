@@ -88,6 +88,7 @@ async function logout() {
 			<a class="btn btn--primary btn--big" href="/studio/new">
 				<span class="btn__plus" aria-hidden="true">＋</span> 写一篇新日记
 			</a>
+			<a class="btn btn--ghost" href="/studio/account">账号设置 <span aria-hidden="true">⚿</span></a>
 			<a class="btn btn--ghost" href="/" target="_blank" rel="noopener">打开日记本 ↗</a>
 			<button class="btn btn--ghost" type="button" onclick={logout} disabled={loggingOut}>
 				{loggingOut ? "正在退出…" : "退出登录"}

@@ -73,10 +73,10 @@ const year = new Date().getFullYear();
 				<div class="site-header__actions">
 					{user ? (
 						<>
-							<span class="site-header__user">
+							<a class="site-header__user" href="/studio/account" title="账号设置">
 								<span class="site-header__user-dot" aria-hidden="true"></span>
 								{user.username}
-							</span>
+							</a>
 							<a class="btn btn--small btn--primary" href="/studio/new">写日记 <span aria-hidden="true">✎</span></a>
 						</>
 					) : (

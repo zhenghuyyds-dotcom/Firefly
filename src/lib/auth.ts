@@ -236,3 +236,53 @@ export async function loginOwner(
 	const token = await createSession(db, Number(row.id));
 	return { token, user: { id: Number(row.id), username: row.username } };
 }
+
+export async function changeOwnerAccount(
+	db: D1Database,
+	request: Request,
+	input: { username?: unknown; currentPassword?: unknown; newPassword?: unknown },
+): Promise<{ token: string; user: SessionUser }> {
+	const sessionUser = await getSessionUser(db, request);
+	if (!sessionUser) throw new AppError(401, "登录状态已过期，请重新登录。");
+
+	const currentPassword =
+		typeof input.currentPassword === "string" ? input.currentPassword : "";
+	if (!currentPassword) throw new AppError(400, "请输入当前密码以确认身份。");
+	if (currentPassword.length > 128) throw new AppError(400, "当前密码格式不正确。");
+
+	const row = await db
+		.prepare("SELECT id, username, password_hash FROM users WHERE id = ?")
+		.bind(sessionUser.id)
+		.first<{ id: number; username: string; password_hash: string }>();
+	if (!row) throw new AppError(401, "账号不存在，请重新登录。");
+
+	const currentMatches = await verifyPassword(currentPassword, row.password_hash);
+	if (!currentMatches) throw new AppError(403, "当前密码不正确，请再检查一下。");
+
+	const username = validateUsername(input.username === undefined ? row.username : input.username);
+	const rawNewPassword = typeof input.newPassword === "string" ? input.newPassword : "";
+	let newPasswordHash: string | null = null;
+	if (rawNewPassword.length > 0) {
+		const validPassword = validatePassword(rawNewPassword);
+		if (validPassword === currentPassword) {
+			throw new AppError(400, "新密码不能与当前密码相同。");
+		}
+		newPasswordHash = await hashPassword(validPassword);
+	}
+
+	const usernameChanged = username !== row.username;
+	if (!usernameChanged && !newPasswordHash) {
+		throw new AppError(400, "账号和密码都没有修改。");
+	}
+
+	await db
+		.prepare("UPDATE users SET username = ?, password_hash = ? WHERE id = ?")
+		.bind(username, newPasswordHash ?? row.password_hash, row.id)
+		.run();
+
+	// Revoke every existing session (other devices are signed out), then issue
+	// a fresh session for this device so the owner stays logged in.
+	await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(row.id).run();
+	const token = await createSession(db, Number(row.id));
+	return { token, user: { id: Number(row.id), username } };
+}
