@@ -1,0 +1,856 @@
+---
+interface Anime {
+  id: number;
+  title: string;
+  img: string;
+  ep?: string;
+  status?: string;
+  date?: string;
+  heat?: number;
+  ts?: number;
+}
+
+const latestAnime: Anime[] = [
+  { id: 13674, title: "结界师的一轮华", img: "https://imgcn5.bgmbk.tv/file/bk/13674/b281afb63901da67dec3cfececdd05d0.webp?t=58806753815964068&k=1678512727406944", status: "未播放", date: "2027-01-06", heat: 0 },
+  { id: 13673, title: "異世界道楽に飽きたら", img: "https://imgcn4.bgmbk.tv/file/bk/13673/7caecdd1d6677e2d34034a86a44fc09a.webp?t=58806706795584398&k=1984876274352213", status: "未播放", date: "2027-01-07", heat: 3 },
+  { id: 13669, title: "杀手寓言 第二季", img: "https://imgcn5.bgmbk.tv/file/bk/13669/006b6e5872b7f2131cdd5de66a79b55f.webp?t=58806122542356158&k=1835472556288581", status: "未播放", date: "2027-01-09", heat: 0 },
+  { id: 13544, title: "你是地雷吗？地原同学", img: "https://imgcn5.bgmbk.tv/file/bk/13544/2efa9d617af28acd544f9f3b49c9ce81.webp?t=58806041007016943&k=1758558065298704", status: "未播放", date: "2027-01-07", heat: 87 },
+  { id: 13655, title: "卡片战斗先导者 Veil Lift", img: "https://imgcn.bgmbk.tv/file/bk/13655/3bf8da135fc5e4e249c71eca14149e4e.webp?t=58430215616000318&k=1806178768713549", status: "未播放", date: "2027-01-09", heat: 7 },
+  { id: 13668, title: "和尾守积美希共度奇幻日常", img: "https://imgcn4.bgmbk.tv/file/bk/13668/bcc64dd3347bff3409485f570b354201.webp?t=58805887440457808&k=1613579673847936", status: "未播放", date: "2027", heat: 4 },
+  { id: 13640, title: "用锅子挡子弹的同时", img: "https://imgcn4.bgmbk.tv/file/bk/13640/4645ee43410789ecf52f461a3c9b0cb4.webp?t=58804943031129968&k=1733472074729583", status: "未播放", date: "2027-01-05", heat: 26 },
+  { id: 13195, title: "在异世界获得超强能力的我，在现实世界照样无敌～等级提升改变人生命运～ 第二季", img: "https://imgcn4.bgmbk.tv/file/bk/13195/356fadc01ac10c6352e874ee268ff709.webp?t=58804839486251333&k=1830984291604266", status: "未播放", date: "2027-01-12", heat: 70 },
+  { id: 13477, title: "我与悠兄！", img: "https://imgcn3.bgmbk.tv/file/bk/13477/7aa945bf9419fdae52c9f9e472f39fea.webp?t=53752257085559408&k=1739090353720296", status: "未播放", date: "2027-01-10", heat: 24 },
+  { id: 13667, title: "黑夜游行", img: "https://imgcn3.bgmbk.tv/file/bk/13667/09a0923d84a3318ce1a3bdbf34709f67.webp?t=58804785963053198&k=1899517388344913", status: "未播放", date: "2027", heat: 3 },
+  { id: 13666, title: "普通轻音社", img: "https://imgcn2.bgmbk.tv/file/bk/13666/d0acca692e2882749dd36a2fdb21ba17.webp?t=58745101094314208&k=1730989130219717", status: "未播放", date: "2027-07", heat: 11 },
+  { id: 13543, title: "猫与龙 第二季", img: "https://imgcn4.bgmbk.tv/file/bk/13543/008aca6f4de04909889d58a2fc8d3176.webp?t=54980134774841663&k=1926313678891752", status: "未播放", date: "2027-01-09", heat: 21 },
+  { id: 13088, title: "祝福 BLESS", img: "https://imgcn4.bgmbk.tv/file/bk/13088/25f304c5f9d8743ea36d920c6a1218b7.webp?t=46419995621662973&k=1833473640518986", status: "未播放", date: "2027-01-08", heat: 38 },
+  { id: 13665, title: "伏魔师祓清", img: "https://imgcn.bgmbk.tv/file/bk/13665/d2001aa5259fa980adeddd42e25e8c05.webp?t=58744956031440758&k=1834406925419542", status: "未播放", date: "", heat: 7 },
+  { id: 13664, title: "税金买的书", img: "https://imgcn5.bgmbk.tv/file/bk/13664/6d73dc3603dd8a86baf7b4ccdeb29bbe.webp?t=58744851986345318&k=1586456877698555", status: "未播放", date: "2027-04", heat: 9 },
+  { id: 13663, title: "SSS级重生猎人", img: "https://imgcn4.bgmbk.tv/file/bk/13663/3b21181858996c047f4d486cadbb8aaa.webp?t=58744776453607763&k=1836114475880966", status: "未播放", date: "2027-01-06", heat: 3 },
+];
+
+const latestUpdates: Anime[] = [
+  { id: 13413, title: "冰剑的魔术师将要统一世界 第二季", img: "https://imgcn4.bgmbk.tv/file/bk/13413/8f74097d7157c1bfd631d9b43e8bb4ec.webp?t=55844653476321503&k=1862737120663106", ep: "第11话", status: "连载", date: "2026-10-08", heat: 45, ts: 1797526701 },
+  { id: 13251, title: "黑化吧！圣女大人 第二季", img: "https://imgcn2.bgmbk.tv/file/bk/13251/30563e83eced38fdabd2103268c1e8d7.webp?t=51420782072847563&k=1787890636625686", ep: "第12话", status: "连载", date: "2026-10-01", heat: 33, ts: 1797524123 },
+  { id: 13485, title: "冰之城墙 第二季", img: "https://imgcn2.bgmbk.tv/file/bk/13485/895b16820e4b1cca2fbe1a5bcf0e336f.webp?t=56172634130373488&k=1989202113223839", ep: "第26话", status: "连载", date: "2026-10-01", heat: 88, ts: 1797523932 },
+  { id: 12455, title: "铁旅！meet with 铁道少女", img: "https://imgcn2.bgmbk.tv/file/bk/12455/827b7d1c14649b636ab76360f19eb557.webp?t=39765231800192978&k=1880655486479814", ep: "第11话", status: "连载", date: "2026-10-08", heat: 67, ts: 1797523224 },
+  { id: 9181, title: "遭到流放的转生重骑士凭借游戏知识大开无双", img: "https://imgcn2.bgmbk.tv/file/bk/9181/875749cd670dbcb72c64eb71fab60047.webp?t=51524627081565563&k=1679712312737526", ep: "第25话", status: "连载", date: "2026-07-02", heat: 169, ts: 1797522976 },
+  { id: 12828, title: "FX战士久留美", img: "https://imgcn4.bgmbk.tv/file/bk/12828/08630b1001b680153d725f1f605a68cb.webp?t=55329579231779393&k=1804015795039987", ep: "第12话", status: "连载", date: "2026-10-01", heat: 307, ts: 1797510620 },
+  { id: 12500, title: "归还者的魔法要特别 第二季", img: "https://imgcn2.bgmbk.tv/file/bk/12500/3f0c3744ccef8e8fb690fda202e691bf.webp?t=55844665481524823&k=1736715990150818", ep: "第23话", status: "连载", date: "2026-10-07", heat: 56, ts: 1797440378 },
+  { id: 12699, title: "新网球王子 U-17 世界杯 决赛成员选拔赛", img: "https://imgcn5.bgmbk.tv/file/bk/12699/2bbbfc619d6134aac6ee5c40d98a5389.webp?t=55404795832313633&k=1858447170381355", ep: "第12话", status: "连载", date: "2026-09-30", heat: 24, ts: 1797438620 },
+  { id: 13494, title: "兽王武神丹帝拜恩", img: "https://imgcn5.bgmbk.tv/file/bk/13494/e54cabd1a12165c66d636308d6c0e9de.webp?t=55844671484126483&k=1967340789608774", ep: "第11话", status: "连载", date: "2026-10-07", heat: 13, ts: 1797438099 },
+  { id: 13174, title: "转生哥布林有问题吗？", img: "https://imgcn5.bgmbk.tv/file/bk/13174/920259ec0da8e8b8c8491eaac588553f.webp?t=55716377878847303&k=1981106677194946", ep: "第12话", status: "连载", date: "2026-10-05", heat: 56, ts: 1797435785 },
+  { id: 13187, title: "转生成为魔剑 第二季", img: "https://imgcn3.bgmbk.tv/file/bk/13187/c90f4678313372eabfe4fb78c03338a6.webp?t=56172220451075753&k=1710125418238839", ep: "第12话", status: "连载", date: "2026-09-30", heat: 101, ts: 1797435023 },
+  { id: 1629, title: "侦探已经死了。 第二季", img: "https://imgcn5.bgmbk.tv/file/bk/1629/961b0893a919e22a69cac734cf0ac511.webp?t=55848797772550928&k=1761512788768569", ep: "第11话", status: "连载", date: "2026-10-07", heat: 167, ts: 1797427819 },
+  { id: 6928, title: "佐佐木与文鸟小哔 第二季", img: "https://imgcn4.bgmbk.tv/file/bk/6928/36483077ca13e8e21ec57a6a8ee94512.webp?t=55848747250653623&k=1871751132000110", ep: "第11话", status: "连载", date: "2026-10-07", heat: 95, ts: 1797426043 },
+  { id: 13480, title: "世界最强的魔女，就此开始", img: "https://imgcn.bgmbk.tv/file/bk/13480/2474e9decfa6c99e32f0a7dad3994be2.webp?t=53933001924360473&k=1628544742050494", ep: "第11话", status: "连载", date: "2026-10-07", heat: 85, ts: 1797426023 },
+  { id: 12619, title: "暗机 DARK MACHINE", img: "https://imgcn5.bgmbk.tv/file/bk/12619/56d0350cf929bbc06780ae90d58102e4.webp?t=56171355576219908&k=1679655932504967", ep: "第10话", status: "连载", date: "2026-10-13", heat: 18, ts: 1797358521 },
+  { id: 13111, title: "天是红河岸", img: "https://imgcn2.bgmbk.tv/file/bk/13111/9477458bdd8ab7b0c01465cb98b6faf1.webp?t=51715134151533008&k=2017902383635679", ep: "第24话", status: "连载", date: "2026-07-07", heat: 40, ts: 1797356118 },
+];
+
+const cnUpdates: Anime[] = [
+  { id: 8954, title: "开心锤锤", img: "https://imgcn5.bgmbk.tv/file/bk/8954/5bd2eb1687b65afb581bd0243f46d6a0.webp?t=26543971914446483&k=1754923954775172", ep: "第1561话", status: "连载", date: "2020-12-31", heat: 6, ts: 1797568231 },
+  { id: 1651, title: "逆天至尊", img: "https://imgcn2.bgmbk.tv/file/bk/1651/c5c1a2437502670051ce9f73da37fd33.webp?t=26539844125371623&k=1893532793360198", ep: "第380话", status: "连载", date: "2021-07-16", heat: 9, ts: 1797563205 },
+  { id: 13470, title: "雪王来了！", img: "https://imgcn3.bgmbk.tv/file/bk/13470/d9c55cc1a7d6a3f1da7c0b46076b21db.webp?t=53399599235866358&k=2005453372361349", ep: "第40话", status: "连载", date: "2026-08-21", heat: 5, ts: 1797562993 },
+  { id: 13672, title: "雪中悍刀行", img: "https://imgcn3.bgmbk.tv/file/bk/13672/69bc6a92ec2262e28669bef38faf8323.webp?t=58806502707127958&k=1912566127054086", ep: "第4话", status: "连载", date: "2026-12-17", heat: 1, ts: 1797561970 },
+  { id: 1288, title: "沧元图", img: "https://imgcn4.bgmbk.tv/file/bk/1288/92d9fda2fa78a7f0170ebf7fe166592c.webp?t=26539594016969123&k=1720195017670324", ep: "第108话", status: "连载", date: "2023-06-22", heat: 80, ts: 1797560674 },
+  { id: 1693, title: "无上神帝", img: "https://imgcn4.bgmbk.tv/file/bk/1693/575f8f637882b8d5eac04911b0489196.webp?t=26539865634694238&k=1824175802810719", ep: "第464话", status: "连载", date: "2020-05-18", heat: 8 },
+  { id: 8150, title: "灵武大陆", img: "https://imgcn5.bgmbk.tv/file/bk/8150/673989fe8346ff592132000660b54c9a.webp?t=26543580744904973&k=1792324603199750", ep: "第242话", status: "连载", date: "2024-07-26", heat: 9 },
+  { id: 12454, title: "启运丹田：开局签到至尊丹田", img: "https://imgcn5.bgmbk.tv/file/bk/12454/8a691cba438bd2fbe131b119a26569f9.webp?t=39719964180207698&k=1976301782250671", ep: "第43话", status: "连载", date: "2025-10-04", heat: 5 },
+  { id: 1282, title: "大主宰 年番", img: "https://imgcn3.bgmbk.tv/file/bk/1282/ce425a95af891182431b13c72bb4ff8f.webp?t=28464045116536493&k=1727128096474460", ep: "第52话", status: "连载", date: "2023-06-30", heat: 13 },
+  { id: 13450, title: "诛仙 最终季", img: "", ep: "第20话", status: "连载", date: "2026-08-21", heat: 16 },
+  { id: 13358, title: "东大高武学院", img: "", ep: "第23话", status: "连载", date: "2026-07-16", heat: 11 },
+  { id: 13558, title: "大夏守墓人", img: "", ep: "第26话", status: "连载", date: "2026-09-30", heat: 9 },
+  { id: 13496, title: "灵境行者", img: "", ep: "第17话", status: "连载", date: "2026-09-03", heat: 14 },
+  { id: 6538, title: "我是不白吃", img: "", ep: "第1115话", status: "连载", date: "2019-07-31", heat: 10 },
+  { id: 13654, title: "混在末日，独自成仙", img: "", ep: "第1话", status: "连载", date: "2026-11-18", heat: 5 },
+  { id: 12106, title: "凌天独尊", img: "", ep: "第69话", status: "连载", date: "2025-07-02", heat: 8 },
+];
+
+const dtmhUpdates: Anime[] = [
+  { id: 12026, title: "亡灵天灾：我抬手百万骨海", img: "", ep: "第193话", status: "连载", date: "2025-05-29", heat: 8 },
+  { id: 11255, title: "斗罗大陆5重生唐三", img: "", ep: "第99话", status: "连载", date: "2024-06-08", heat: 7 },
+  { id: 11315, title: "全民御兽：开局山海经，我横扫全球", img: "", ep: "第302话", status: "连载", date: "2024-09-22", heat: 10 },
+  { id: 10536, title: "快穿系统：偏执BOSS不好惹", img: "", ep: "第196话", status: "连载", date: "2024-01-12", heat: 11 },
+  { id: 9926, title: "我家娘子竟然是女帝", img: "", ep: "第120话", status: "连载", date: "2023-08-19", heat: 16 },
+  { id: 10001, title: "掌门低调点", img: "", ep: "第207话", status: "连载", date: "2023-09-02", heat: 6 },
+  { id: 9787, title: "我的师傅每到大限才突破", img: "", ep: "第122话", status: "连载", date: "2023-07-11", heat: 10 },
+  { id: 10489, title: "我，伊蒂丝女皇", img: "", ep: "第242话", status: "连载", date: "2024-01-05", heat: 21 },
+  { id: 9532, title: "寒冰末日：我囤了千亿物资", img: "", ep: "第100话", status: "连载", date: "2023-04-20", heat: 8 },
+  { id: 11797, title: "末日狠人：开局囤积万亿物资", img: "", ep: "第71话", status: "连载", date: "2025-02-14", heat: 6 },
+  { id: 9598, title: "仙武帝尊", img: "", ep: "第523话", status: "连载", date: "2023-06-01", heat: 6 },
+  { id: 9619, title: "从今天开始当城主 第二季", img: "", ep: "第190话", status: "连载", date: "2023-06-15", heat: 5 },
+  { id: 11159, title: "开局签到荒古圣体", img: "", ep: "第91话", status: "连载", date: "2024-04-28", heat: 8 },
+  { id: 9629, title: "我的徒弟都是大反派 第二季", img: "", ep: "第60话", status: "连载", date: "2023-06-18", heat: 5 },
+  { id: 11799, title: "全民转职：无职的我终结了神明！", img: "", ep: "第65话", status: "连载", date: "2025-03-02", heat: 6 },
+  { id: 9540, title: "我被困在同一天一千年", img: "", ep: "第249话", status: "连载", date: "2023-04-25", heat: 9 },
+];
+
+interface SchedItem { title: string; img?: string; station: string; time: string; ep: string; fresh?: boolean; }
+const schedule: Record<string, SchedItem[]> = {
+  "周一": [
+    { title: "来自远方", station: "日本 TV", time: "00:00", ep: "第11话", fresh: true },
+    { title: "青之芦苇 第二季", station: "日本 TV", time: "12:00", ep: "第11话" },
+    { title: "魔法少女育成计划 restart", station: "日本 TV", time: "01:30", ep: "第9话", fresh: true },
+    { title: "转生哥布林有问题吗？", img: latestUpdates[9].img, station: "日本 TV", time: "21:00", ep: "第12话", fresh: true },
+    { title: "冰之城墙 第二季", img: latestUpdates[2].img, station: "日本 TV", time: "22:30", ep: "第26话" },
+  ],
+  "周二": [
+    { title: "某暗部的少女共栖", station: "日本 TV", time: "23:30", ep: "第9话" },
+    { title: "药屋少女的呢喃 第三季", station: "日本 TV", time: "20:00", ep: "第59话" },
+    { title: "归还者的魔法要特别 第二季", img: latestUpdates[6].img, station: "日本 TV", time: "21:30", ep: "第23话" },
+    { title: "世界最强的魔女，就此开始", img: latestUpdates[13].img, station: "日本 TV", time: "22:00", ep: "第11话" },
+    { title: "新网球王子 U-17 世界杯", img: latestUpdates[7].img, station: "日本 TV", time: "23:00", ep: "第12话" },
+  ],
+  "周三": [
+    { title: "FX战士久留美", img: latestUpdates[5].img, station: "日本 TV", time: "21:00", ep: "第12话" },
+    { title: "侦探已经死了。 第二季", img: latestUpdates[11].img, station: "日本 TV", time: "21:30", ep: "第11话" },
+    { title: "佐佐木与文鸟小哔 第二季", img: latestUpdates[12].img, station: "日本 TV", time: "22:00", ep: "第11话" },
+    { title: "暗机 DARK MACHINE", img: latestUpdates[14].img, station: "日本 TV", time: "22:30", ep: "第10话" },
+    { title: "天是红河岸", img: latestUpdates[15].img, station: "日本 TV", time: "23:00", ep: "第24话" },
+  ],
+  "周四": [
+    { title: "转生成为魔剑 第二季", img: latestUpdates[10].img, station: "日本 TV", time: "20:30", ep: "第12话" },
+    { title: "遭到流放的转生重骑士", img: latestUpdates[4].img, station: "日本 TV", time: "21:00", ep: "第25话" },
+    { title: "兽王武神丹帝拜恩", img: latestUpdates[8].img, station: "日本 TV", time: "21:30", ep: "第11话" },
+    { title: "苍蓝传承 威尔什&榭达", station: "法国 TV", time: "22:00", ep: "第12话" },
+    { title: "装甲最强", station: "日本 TV", time: "23:30", ep: "第12话" },
+  ],
+  "周五": [
+    { title: "铁旅！meet with 铁道少女", img: latestUpdates[3].img, station: "日本 TV", time: "00:00", ep: "第11话", fresh: true },
+    { title: "黑化吧！圣女大人 第二季", img: latestUpdates[1].img, station: "日本 TV", time: "00:15", ep: "第12话", fresh: true },
+    { title: "冰剑的魔术师将要统一世界 第二季", img: latestUpdates[0].img, station: "日本 TV", time: "00:58", ep: "第11话", fresh: true },
+    { title: "某暗部的少女共栖", station: "日本 TV", time: "23:30", ep: "第9话" },
+    { title: "药屋少女的呢喃 第三季", station: "日本 TV", time: "20:00", ep: "第59话" },
+    { title: "苍蓝传承 威尔什&榭达", station: "法国 TV", time: "21:00", ep: "第12话" },
+    { title: "东京复仇者 三天战争篇", station: "日本 TV", time: "22:00", ep: "第61话" },
+    { title: "装甲最强", station: "日本 TV", time: "23:00", ep: "第12话" },
+  ],
+  "周六": [
+    { title: "在异世界获得超强能力的我 第二季", img: latestAnime[7].img, station: "日本 TV", time: "20:00", ep: "第1话", fresh: true },
+    { title: "我和悠兄！", img: latestAnime[8].img, station: "日本 TV", time: "20:30", ep: "第1话", fresh: true },
+    { title: "猫与龙 第二季", img: latestAnime[11].img, station: "日本 TV", time: "21:00", ep: "第1话" },
+    { title: "黑夜游行", img: latestAnime[9].img, station: "日本 TV", time: "22:00", ep: "第1话" },
+    { title: "祝福 BLESS", img: latestAnime[12].img, station: "日本 TV", time: "22:30", ep: "第1话" },
+  ],
+  "周日": [
+    { title: "杀手寓言 第二季", img: latestAnime[2].img, station: "日本 TV", time: "19:30", ep: "第1话", fresh: true },
+    { title: "卡片战斗先导者 Veil Lift", img: latestAnime[4].img, station: "日本 TV", time: "20:00", ep: "第1话" },
+    { title: "结界师的一轮华", img: latestAnime[0].img, station: "日本 TV", time: "21:00", ep: "第1话" },
+    { title: "你是地雷吗？地原同学", img: latestAnime[3].img, station: "日本 TV", time: "21:30", ep: "第1话" },
+    { title: "異世界道楽に飽きたら", img: latestAnime[1].img, station: "日本 TV", time: "22:00", ep: "第1话" },
+  ],
+};
+
+const days = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+const today = days[(new Date().getDay() + 6) % 7];
+const updateSections = [
+  { key: "jp", title: "最新更新", sub: "日本动画 · 每日追番", items: latestUpdates },
+  { key: "cn", title: "最新更新（CN）", sub: "国产动画 · 热门连载", items: cnUpdates },
+  { key: "dtmh", title: "最新更新（CN-dtmh）", sub: "动态漫 · 条漫改编", items: dtmhUpdates },
+];
+---
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#353439" />
+  <meta name="description" content="动漫科「AniBK」专注于动漫收藏&整理，欢迎使用番组百科之动漫科！" />
+  <title>动漫科 AniBK · 动漫收藏与整理</title>
+  <style is:inline>
+    :root{--bg:#232327;--surface:#353439;--surface-2:#2c2c31;--line:rgba(255,255,255,.075);--text:#ede9e8;--muted:#a6a2a2;--cyan:#46acd4;--gold:#c5994b;--rose:#a64649;--radius:14px}
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;scrollbar-color:#4a4a52 #232327}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;-webkit-font-smoothing:antialiased;line-height:1.5;overflow-x:hidden}
+    body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 420px at 12% -8%,rgba(70,172,212,.14),transparent 62%),radial-gradient(760px 420px at 96% 8%,rgba(197,153,75,.11),transparent 65%),radial-gradient(800px 520px at 55% 110%,rgba(166,70,73,.09),transparent 70%),#232327}
+    a{color:inherit;text-decoration:none}
+    button,input,select,textarea{font:inherit;color:inherit}
+    button{cursor:pointer}
+    img{max-width:100%}
+    ::selection{background:rgba(70,172,212,.35);color:#fff}
+    :focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+    .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+
+    /* ── top announcement + header ── */
+    .announce{height:30px;display:flex;align-items:center;justify-content:center;padding:0 16px;background:linear-gradient(90deg,#1c1c20,#2c2c32 50%,#1c1c20);border-bottom:1px solid rgba(197,153,75,.14);font-size:12.5px;color:#bdb8b5;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .announce b{font-weight:700;color:var(--gold);letter-spacing:.06em;margin:0 2px}
+    .header{position:sticky;top:0;z-index:60;background:rgba(35,35,40,.9);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border-bottom:1px solid var(--line);transition:box-shadow .3s}
+    .header.scrolled{box-shadow:0 10px 30px rgba(0,0,0,.32)}
+    .header-inner{max-width:1380px;height:72px;margin:0 auto;padding:0 24px;display:flex;align-items:center;gap:26px}
+    .brand{display:flex;align-items:center;gap:11px;flex:none}
+    .brand-mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#46acd4,#3a8bb5 52%,#c5994b);box-shadow:0 6px 18px rgba(70,172,212,.24),inset 0 1px 0 rgba(255,255,255,.3);color:#14242c}
+    .brand-mark svg{width:23px;height:23px;display:block}
+    .brand-text{display:flex;flex-direction:column;line-height:1}
+    .brand-cn{font-size:24px;font-weight:900;letter-spacing:.08em;background:linear-gradient(96deg,#fff 8%,#9ad7ee 48%,#e0bc77 92%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 8px rgba(70,172,212,.16))}
+    .brand-sub{margin-top:5px;font-size:9.5px;letter-spacing:.27em;color:#8f8b90;font-weight:600}
+    .primary-nav{display:flex;align-items:center;gap:24px;font-size:14px;color:#d6d1cf;flex:none}
+    .primary-nav a{position:relative;padding:8px 0;transition:color .2s;white-space:nowrap}
+    .primary-nav a::after{content:"";position:absolute;left:0;right:0;bottom:1px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--cyan),var(--gold));transform:scaleX(0);transform-origin:left;transition:transform .28s cubic-bezier(.2,.75,.25,1)}
+    .primary-nav a:hover{color:#fff}
+    .primary-nav a:hover::after{transform:scaleX(1)}
+    .primary-nav .nav-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--gold);vertical-align:middle;margin-left:4px;opacity:.85}
+
+    .search-wrap{position:relative;margin-left:auto;flex:1 1 280px;max-width:430px;min-width:190px}
+    .search-shell{height:40px;display:flex;align-items:center;background:#1b1b20;border:1px solid rgba(255,255,255,.09);border-radius:12px;transition:border-color .2s,box-shadow .2s;overflow:hidden}
+    .search-shell:focus-within{border-color:rgba(70,172,212,.65);box-shadow:0 0 0 3px rgba(70,172,212,.12)}
+    .search-type{height:100%;border:0;background:transparent;padding:0 23px 0 12px;font-size:12.5px;color:#b8b3b5;appearance:none;-webkit-appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6' viewBox='0 0 8 6'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%239b979b' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;border-right:1px solid rgba(255,255,255,.08)}
+    .search-type option{background:#222227;color:#ddd}
+    .search-icon{width:17px;height:17px;flex:none;margin:0 6px 0 10px;color:#8f8b90}
+    .search-input{flex:1;min-width:0;height:100%;background:transparent;border:0;outline:0;font-size:13px;color:#f0ecea;padding:0 4px}
+    .search-input::placeholder{color:#7f7b80}
+    .search-clear{width:26px;height:26px;border:0;background:transparent;color:#8a868b;font-size:17px;line-height:1;display:none;align-items:center;justify-content:center;border-radius:50%;margin-right:6px}
+    .search-clear:hover{background:rgba(255,255,255,.08);color:#fff}
+    .search-clear.show{display:flex}
+    .search-panel{position:absolute;left:0;right:0;top:48px;background:rgba(28,28,33,.98);border:1px solid rgba(255,255,255,.1);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.55);padding:8px;display:none;max-height:410px;overflow:auto;z-index:70}
+    .search-panel.open{display:block;animation:pop .18s ease}
+    .search-hint{font-size:11.5px;color:#87838a;padding:8px 10px 6px;letter-spacing:.03em}
+    .search-row{width:100%;display:flex;align-items:center;gap:11px;padding:8px;border:0;background:transparent;border-radius:10px;text-align:left;transition:background .15s}
+    .search-row:hover,.search-row.active{background:rgba(70,172,212,.12)}
+    .search-thumb{width:38px;height:52px;border-radius:6px;object-fit:cover;flex:none;background:linear-gradient(135deg,#3b6d85,#272a32)}
+    .search-info{min-width:0;flex:1}
+    .search-title{font-size:13.5px;font-weight:600;color:#f0ecea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .search-sub{font-size:11.5px;color:#98949a;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .search-empty{padding:20px 12px;text-align:center;color:#98949a;font-size:13px}
+
+    .auth-area{display:flex;align-items:center;gap:7px;flex:none;font-size:13.5px}
+    .auth-link{background:transparent;border:0;padding:8px 8px;color:#cfcac8;border-radius:8px;transition:color .2s,background .2s;white-space:nowrap}
+    .auth-link:hover{color:#fff;background:rgba(255,255,255,.06)}
+    .auth-register{padding:8px 16px;border-radius:10px;color:#101a20;font-weight:700;background:linear-gradient(135deg,#6bc6e8,#46acd4);box-shadow:0 6px 16px rgba(70,172,212,.22);transition:transform .2s,box-shadow .2s;white-space:nowrap}
+    .auth-register:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(70,172,212,.33)}
+    .user-chip{display:none;align-items:center;gap:8px;padding:4px 5px 4px 10px;background:rgba(70,172,212,.11);border:1px solid rgba(70,172,212,.25);border-radius:999px;font-size:12.5px;color:#cdebf6;max-width:150px}
+    .user-chip.show{display:flex}
+    .user-chip .avatar{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--cyan),var(--gold));color:#17232a;font-weight:800;font-size:12px;flex:none}
+    .user-chip .uname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .user-chip .logout{border:0;background:rgba(255,255,255,.08);color:#bdb8b8;border-radius:50%;width:22px;height:22px;line-height:1;display:grid;place-items:center;flex:none;font-size:13px}
+    .user-chip .logout:hover{background:rgba(166,70,73,.35);color:#fff}
+    .mobile-toggle{display:none;width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);align-items:center;justify-content:center;flex-direction:column;gap:4px;flex:none}
+    .mobile-toggle span{display:block;width:16px;height:1.5px;border-radius:2px;background:#dcd7d5}
+
+    /* ── layout ── */
+    .layout{max-width:1380px;margin:0 auto;padding:26px 24px 72px;display:grid;grid-template-columns:minmax(0,1fr) 380px;column-gap:28px;align-items:start}
+    .latest{grid-column:1;grid-row:1;min-width:0}
+    .sidebar{grid-column:2;grid-row:1 / span 2;position:sticky;top:96px;overflow:hidden auto;max-height:calc(100vh - 118px);scrollbar-width:none}
+    .sidebar::-webkit-scrollbar{display:none}
+    .catalogs{grid-column:1;grid-row:2;min-width:0}
+    .section-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:15px;min-height:32px}
+    .section-title{margin:0;display:flex;align-items:center;gap:10px;font-size:19px;font-weight:800;letter-spacing:.02em;color:#f4f0ee}
+    .section-title::before{content:"";width:4px;height:19px;border-radius:3px;background:linear-gradient(180deg,var(--cyan),var(--gold));box-shadow:0 0 12px rgba(70,172,212,.4);flex:none}
+    .section-title .en{font-size:10px;letter-spacing:.16em;color:#858189;font-weight:600;margin-left:1px;text-transform:uppercase}
+    .section-sub{font-size:11.5px;color:#8f8b91;margin-left:2px;font-weight:400;letter-spacing:.02em}
+    .more-link{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#9e999c;padding:6px 2px;transition:color .2s,gap .2s;flex:none}
+    .more-link:hover{color:var(--cyan);gap:8px}
+    .more-link svg{width:13px;height:13px}
+
+    /* ── anime cards ── */
+    .anime-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px 18px}
+    .anime-card{min-width:0;position:relative;cursor:pointer;border-radius:10px;animation:card-in .55s cubic-bezier(.2,.75,.3,1) both;animation-delay:calc(var(--i,0) * 24ms);outline-offset:4px}
+    .poster{position:relative;aspect-ratio:148/210;border-radius:10px;overflow:hidden;background:linear-gradient(150deg,hsl(var(--hue,205) 42% 35%),hsl(calc(var(--hue,205) + 35) 38% 15%));box-shadow:0 8px 20px rgba(0,0,0,.3),0 0 0 1px rgba(255,255,255,.055);isolation:isolate;transition:transform .35s cubic-bezier(.2,.75,.25,1),box-shadow .35s}
+    .poster::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.14) 0%,transparent 24%,transparent 66%,rgba(0,0,0,.3) 100%);opacity:.85;transition:opacity .3s}
+    .poster-ghost{position:absolute;inset:0;display:grid;place-items:center;font-size:52px;font-weight:900;color:rgba(255,255,255,.11);letter-spacing:-.05em;filter:blur(.2px);user-select:none}
+    .poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:2;opacity:0;transition:opacity .45s ease,transform .6s cubic-bezier(.2,.75,.25,1);background:transparent}
+    .poster img.is-loaded{opacity:1}
+    .anime-card:hover .poster,.anime-card:focus-visible .poster{transform:translateY(-5px);box-shadow:0 18px 34px rgba(0,0,0,.46),0 0 0 1px rgba(70,172,212,.42),0 0 26px rgba(70,172,212,.12)}
+    .anime-card:hover .poster img.is-loaded,.anime-card:focus-visible .poster img.is-loaded{transform:scale(1.065)}
+    .badge{position:absolute;z-index:4;top:8px;left:8px;font-size:10.5px;font-weight:700;line-height:1;padding:4px 7px;border-radius:6px;letter-spacing:.04em;color:#ffd98c;background:rgba(26,24,22,.74);border:1px solid rgba(197,153,75,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+    .badge.hot{color:#bde9f9;border-color:rgba(70,172,212,.4);background:rgba(17,34,42,.74)}
+    .ep-chip{position:absolute;z-index:4;right:7px;bottom:7px;font-size:10.5px;font-weight:700;padding:4px 7px;border-radius:6px;line-height:1;color:#f2f7fa;background:rgba(22,37,46,.78);border:1px solid rgba(70,172,212,.32);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);letter-spacing:.02em}
+    .fav-flag{position:absolute;z-index:5;top:7px;right:7px;width:24px;height:24px;border-radius:50%;display:none;place-items:center;background:rgba(25,23,20,.8);border:1px solid rgba(197,153,75,.5);color:#e8bb62;font-size:12px;line-height:1}
+    .anime-card.is-fav .fav-flag{display:grid}
+    .card-title{margin:9px 1px 0;font-size:13.5px;font-weight:600;line-height:1.45;color:#f0ecea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .2s;letter-spacing:.01em}
+    .anime-card:hover .card-title{color:#9bd6ec}
+    .card-meta{display:flex;align-items:center;gap:6px;margin:4px 1px 0;font-size:11.5px;line-height:1.5;color:#a6a2a2;white-space:nowrap;overflow:hidden}
+    .status-dot{width:5px;height:5px;border-radius:50%;background:var(--cyan);flex:none;box-shadow:0 0 7px rgba(70,172,212,.7)}
+    .anime-card.is-soon .status-dot{background:var(--gold);box-shadow:0 0 7px rgba(197,153,75,.55)}
+    .anime-card.is-soon .card-meta{color:#b9a888}
+    .card-meta .sep{opacity:.5}
+    .card-meta .date{margin-left:auto;color:#89868d;font-variant-numeric:tabular-nums;font-size:10.5px}
+    .empty-state{grid-column:1/-1;padding:36px 18px;text-align:center;color:#98949a;border:1px dashed rgba(255,255,255,.1);border-radius:14px;background:rgba(255,255,255,.02)}
+
+    /* ── weekly schedule ── */
+    .side-card{background:linear-gradient(180deg,rgba(54,53,58,.92),rgba(42,42,48,.86));border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:17px 15px 14px;box-shadow:0 18px 44px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.045);position:relative}
+    .side-card::before{content:"";position:absolute;top:0;left:22px;right:22px;height:1px;background:linear-gradient(90deg,transparent,rgba(70,172,212,.6),rgba(197,153,75,.55),transparent)}
+    .side-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px}
+    .side-title{margin:0;display:flex;align-items:center;gap:9px;font-size:17px;font-weight:800;letter-spacing:.03em}
+    .side-title svg{width:18px;height:18px;color:var(--cyan);flex:none}
+    .side-more{font-size:11.5px;color:#98949b;display:flex;align-items:center;gap:4px;transition:color .2s;white-space:nowrap}
+    .side-more:hover{color:var(--cyan)}
+    .day-tabs{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:14px 0 13px;padding:4px;background:#27272c;border:1px solid rgba(255,255,255,.045);border-radius:11px}
+    .day-tab{height:31px;border:0;background:transparent;border-radius:8px;color:#a19da2;font-size:12.5px;font-weight:600;transition:color .2s,background .2s;position:relative;padding:0}
+    .day-tab:hover{color:#fff;background:rgba(255,255,255,.06)}
+    .day-tab.active{color:#0e1a21;background:linear-gradient(135deg,#6bc7e8,#3f9fc8);box-shadow:0 4px 14px rgba(70,172,212,.3);font-weight:800}
+    .day-tab.is-today:not(.active)::after{content:"";position:absolute;bottom:4px;left:50%;width:3px;height:3px;border-radius:50%;background:var(--gold);transform:translateX(-50%)}
+    .schedule-list{display:flex;flex-direction:column;gap:9px}
+    .sched-item{position:relative;height:78px;border-radius:11px;overflow:hidden;cursor:pointer;background:#25252b;border:1px solid rgba(255,255,255,.065);isolation:isolate;transition:transform .28s cubic-bezier(.2,.75,.25,1),border-color .25s,box-shadow .28s;animation:card-in .4s ease both;animation-delay:calc(var(--i,0) * 35ms)}
+    .sched-art{position:absolute;inset:0;z-index:-1;background:linear-gradient(120deg,#2b2b31 10%,hsl(var(--hue,205) 38% 31%) 100%)}
+    .sched-art img{width:100%;height:100%;object-fit:cover;object-position:center 28%;opacity:.75;display:block;transition:transform .55s cubic-bezier(.2,.75,.25,1),opacity .3s}
+    .sched-ghost{position:absolute;right:24px;top:50%;transform:translateY(-50%) rotate(-8deg);font-size:46px;font-weight:900;color:rgba(255,255,255,.12);letter-spacing:-.06em;line-height:1}
+    .sched-item::after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(90deg,rgba(24,24,29,.97) 0%,rgba(25,25,30,.9) 42%,rgba(25,25,30,.44) 72%,rgba(25,25,30,.08) 100%)}
+    .sched-info{position:relative;z-index:2;height:100%;padding:11px 13px;display:flex;flex-direction:column;justify-content:center;max-width:86%}
+    .sched-title{font-size:13px;font-weight:700;line-height:1.35;color:#f1edeb;letter-spacing:.01em;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+    .sched-station{font-size:10px;color:#b9b3ae;margin-top:3px;letter-spacing:.06em}
+    .sched-line{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:10.5px;color:#ddd7d3;white-space:nowrap}
+    .sched-time{color:#7fd2f0;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em;font-size:11px}
+    .sched-fresh{font-size:8.5px;font-weight:800;letter-spacing:.05em;line-height:1;color:#ffe4e1;background:linear-gradient(135deg,#a64649,#d05d55);padding:3px 5px;border-radius:4px;box-shadow:0 2px 8px rgba(166,70,73,.35)}
+    .sched-item:hover{transform:translateX(3px);border-color:rgba(70,172,212,.42);box-shadow:0 10px 22px rgba(0,0,0,.35)}
+    .sched-item:hover .sched-art img{transform:scale(1.07);opacity:.9}
+    .sched-foot{margin-top:12px;padding:10px 4px 0;border-top:1px solid rgba(255,255,255,.055);display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:#85818a;letter-spacing:.02em}
+    .sched-foot .live-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--cyan);margin-right:5px;box-shadow:0 0 6px var(--cyan);animation:pulse 2.2s infinite}
+    .sched-empty{display:none}
+
+    /* ── catalog sections below ── */
+    .catalogs{margin-top:42px}
+    .catalog-section{margin-bottom:42px;scroll-margin-top:96px}
+    .catalog-section:last-child{margin-bottom:0}
+    .catalog-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:16px}
+    .catalog-head .titles{min-width:0}
+    .catalog-head .subline{font-size:11.5px;color:#89858d;letter-spacing:.06em;margin-top:4px;padding-left:14px}
+    .catalog-section .anime-grid{row-gap:28px}
+    .catalog-section .card-title{font-size:13px}
+    .section-divider{height:1px;background:linear-gradient(90deg,rgba(70,172,212,.28),rgba(197,153,75,.16),transparent);margin:-14px 0 38px;border:0}
+
+    /* ── footer ── */
+    .site-footer{border-top:1px solid var(--line);background:linear-gradient(180deg,rgba(28,28,33,.5),rgba(24,24,28,.85));padding:28px 24px 34px}
+    .footer-inner{max-width:1380px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+    .footer-brand{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#9b969c}
+    .footer-brand b{color:#d6d0cd;font-weight:700;letter-spacing:.05em}
+    .footer-links{display:flex;gap:20px;font-size:12px;color:#858189}
+    .footer-links a:hover{color:var(--cyan)}
+    .footer-note{font-size:11px;color:#706d75;margin-top:5px;letter-spacing:.02em}
+
+    /* ── floating tools ── */
+    .float-tools{position:fixed;right:9px;top:55%;transform:translateY(-50%);z-index:45;display:flex;flex-direction:column;align-items:center;gap:8px;animation:fade-in .7s .4s both}
+    .lang-group{display:flex;flex-direction:column;gap:1px;padding:4px 3px;border-radius:15px;background:rgba(28,28,33,.86);border:1px solid rgba(255,255,255,.085);box-shadow:0 8px 22px rgba(0,0,0,.26);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+    .lang-btn{width:27px;height:25px;border:0;background:transparent;color:#969299;font-size:9px;font-weight:800;border-radius:8px;letter-spacing:.02em;padding:0;transition:all .2s}
+    .lang-btn:hover{color:#fff}
+    .lang-btn.active{color:#8fd8f2;background:rgba(70,172,212,.14)}
+    .tool-btn{width:37px;min-height:35px;padding:4px 2px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.085);border-radius:10px;background:rgba(28,28,33,.86);color:#aaa6ab;box-shadow:0 8px 22px rgba(0,0,0,.26);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:10.5px;line-height:1.15;transition:all .2s}
+    .tool-btn:hover{color:#fff;border-color:rgba(70,172,212,.42);background:rgba(42,62,73,.9);transform:translateY(-1px)}
+    .back-top{position:fixed;right:15px;bottom:24px;z-index:45;width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(34,34,40,.86);color:#c5c0be;display:grid;place-items:center;opacity:0;pointer-events:none;transform:translateY(8px);transition:all .25s;backdrop-filter:blur(10px)}
+    .back-top.show{opacity:1;pointer-events:auto;transform:none}
+    .back-top:hover{color:#fff;border-color:rgba(70,172,212,.45)}
+
+    /* ── modals ── */
+    .modal-layer{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(8,8,12,.8);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+    .modal-layer.open{display:flex;animation:fade-in .2s ease}
+    .modal-card{position:relative;width:min(880px,100%);max-height:calc(100dvh - 48px);overflow:auto;background:linear-gradient(155deg,#33333a 0%,#26262c 75%);border:1px solid rgba(255,255,255,.11);border-radius:22px;box-shadow:0 34px 90px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.07);animation:pop .26s cubic-bezier(.2,.8,.25,1);scrollbar-width:thin;scrollbar-color:#4d4d56 transparent}
+    .modal-x{position:absolute;right:14px;top:14px;z-index:5;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.1);background:rgba(25,25,30,.66);color:#cfcac8;font-size:20px;line-height:1;display:grid;place-items:center;transition:all .2s;backdrop-filter:blur(8px)}
+    .modal-x:hover{background:rgba(166,70,73,.45);color:#fff;border-color:transparent;transform:rotate(90deg)}
+    .detail-body{display:grid;grid-template-columns:270px minmax(0,1fr);gap:30px;padding:30px}
+    .detail-poster{position:relative;aspect-ratio:148/210;border-radius:15px;overflow:hidden;background:linear-gradient(150deg,hsl(var(--hue,205) 42% 35%),hsl(calc(var(--hue,205) + 35) 38% 15%));box-shadow:0 20px 45px rgba(0,0,0,.48),0 0 0 1px rgba(255,255,255,.07);align-self:start}
+    .detail-poster img{width:100%;height:100%;object-fit:cover;display:block}
+    .detail-poster .poster-ghost{font-size:84px}
+    .detail-info{min-width:0;padding-top:4px}
+    .detail-kicker{font-size:11px;font-weight:700;letter-spacing:.16em;color:var(--cyan);margin-bottom:8px;text-transform:uppercase}
+    .detail-title{margin:0 40px 14px 0;font-size:25px;line-height:1.38;font-weight:850;color:#fff;letter-spacing:.01em}
+    .detail-tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+    .tag{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;font-size:11.5px;font-weight:600;background:rgba(70,172,212,.12);border:1px solid rgba(70,172,212,.23);color:#9fdcf2}
+    .tag.gold{background:rgba(197,153,75,.12);border-color:rgba(197,153,75,.25);color:#e6c07e}
+    .tag.plain{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.08);color:#bcb7b6}
+    .detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.075);border-radius:12px;overflow:hidden;margin-bottom:18px}
+    .detail-cell{background:#2a2a30;padding:11px 13px;min-width:0}
+    .detail-cell small{display:block;font-size:10.5px;color:#8b8790;letter-spacing:.08em;margin-bottom:4px}
+    .detail-cell strong{display:block;font-size:13px;font-weight:650;color:#ece7e4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .detail-desc{font-size:13px;color:#b5b0b1;line-height:1.85;margin:0 0 20px}
+    .detail-desc b{color:#e6dfdb;font-weight:650}
+    .detail-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    .btn{height:40px;padding:0 17px;border-radius:11px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.045);color:#e7e2df;font-size:13px;font-weight:650;display:inline-flex;align-items:center;gap:7px;transition:all .2s;white-space:nowrap}
+    .btn:hover{border-color:rgba(70,172,212,.45);background:rgba(70,172,212,.1);color:#fff}
+    .btn.primary{border-color:transparent;background:linear-gradient(135deg,#58b9df,#3c97bf);color:#0d1b22;box-shadow:0 8px 20px rgba(70,172,212,.22)}
+    .btn.primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+    .btn.gold.on{border-color:rgba(197,153,75,.55);background:rgba(197,153,75,.16);color:#f1cd8d}
+    .btn.watched.on{border-color:rgba(70,172,212,.5);background:rgba(70,172,212,.14);color:#a8e1f5}
+    .btn.ext{margin-left:auto;color:#a8d9eb;border-color:rgba(70,172,212,.22);background:rgba(70,172,212,.06)}
+    .detail-foot{grid-column:1/-1;margin-top:-8px;padding-top:15px;border-top:1px solid rgba(255,255,255,.065);font-size:10.5px;color:#7f7b84;display:flex;align-items:center;gap:6px;line-height:1.6}
+
+    .mini-modal{width:min(430px,100%)}
+    .mini-pad{padding:30px 28px 26px}
+    .mini-brand{display:flex;align-items:center;gap:10px;margin-bottom:20px}
+    .mini-brand .brand-mark{width:36px;height:36px;border-radius:11px}
+    .mini-brand .brand-cn{font-size:20px}
+    .mini-title{margin:0 40px 6px 0;font-size:21px;font-weight:800}
+    .mini-sub{font-size:12.5px;color:#99959c;margin:0 0 18px;line-height:1.7}
+    .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#25252b;border-radius:11px;margin-bottom:18px}
+    .auth-tab{height:34px;border:0;background:transparent;color:#9d999f;border-radius:8px;font-size:13px;font-weight:650}
+    .auth-tab.active{background:#3a3a42;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+    .field{margin-bottom:13px}
+    .field label{display:block;font-size:11.5px;color:#a29ea4;margin-bottom:6px;letter-spacing:.04em}
+    .field input,.field textarea{width:100%;height:42px;padding:0 13px;border-radius:10px;border:1px solid rgba(255,255,255,.11);background:#222227;outline:0;font-size:13.5px;color:#f2eeec;transition:border-color .2s,box-shadow .2s}
+    .field textarea{height:112px;padding:11px 13px;resize:vertical;min-height:90px;line-height:1.6}
+    .field input:focus,.field textarea:focus{border-color:rgba(70,172,212,.62);box-shadow:0 0 0 3px rgba(70,172,212,.11)}
+    .mini-note{font-size:10.5px;color:#86828a;line-height:1.65;margin-top:13px}
+    .auth-error{display:none;margin:-3px 0 12px;padding:8px 10px;border-radius:8px;background:rgba(166,70,73,.16);border:1px solid rgba(166,70,73,.3);color:#efb4b2;font-size:12px}
+    .auth-error.show{display:block}
+    .submit-wide{width:100%;justify-content:center;margin-top:2px}
+    .modal-x.light{position:absolute}
+
+    .toast-stack{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:220;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+    .toast{padding:11px 18px;border-radius:12px;background:rgba(237,233,232,.96);color:#25252b;font-size:13px;font-weight:650;box-shadow:0 14px 36px rgba(0,0,0,.4);animation:toast-in .28s cubic-bezier(.2,.8,.25,1);max-width:86vw;text-align:center}
+    .toast.out{animation:toast-out .25s ease forwards}
+
+    @keyframes card-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes fade-in{from{opacity:0}to{opacity:1}}
+    @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+    @keyframes toast-in{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+    @keyframes toast-out{to{opacity:0;transform:translateY(8px)}}
+
+    @media(max-width:1220px){
+      .layout{grid-template-columns:minmax(0,1fr) 340px;column-gap:22px;padding-left:20px;padding-right:20px}
+      .header-inner{padding:0 20px;gap:19px}
+      .brand-cn{font-size:22px}
+      .anime-grid{gap:22px 13px}
+      .card-title{font-size:12.5px}
+      .primary-nav{gap:18px;font-size:13px}
+    }
+    @media(max-width:1080px){
+      .layout{grid-template-columns:minmax(0,1fr);row-gap:34px}
+      .latest{grid-column:1;grid-row:1}
+      .sidebar{grid-column:1;grid-row:2;position:static;max-height:none;overflow:visible}
+      .catalogs{grid-column:1;grid-row:3;margin-top:0}
+      .anime-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:24px 18px}
+      .card-title{font-size:13.5px}
+      .search-wrap{max-width:360px}
+      .float-tools{top:auto;bottom:78px;transform:none}
+    }
+    @media(max-width:900px){
+      .header-inner{height:auto;min-height:68px;padding:10px 16px;flex-wrap:wrap;gap:10px 12px}
+      .brand-cn{font-size:22px}
+      .mobile-toggle{display:flex;margin-left:auto}
+      .primary-nav{position:absolute;top:100%;left:14px;right:14px;display:none;flex-direction:column;align-items:stretch;gap:2px;background:rgba(36,36,42,.985);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:9px;box-shadow:0 20px 50px rgba(0,0,0,.5);backdrop-filter:blur(18px)}
+      .header.nav-open .primary-nav{display:flex}
+      .primary-nav a{padding:11px 12px;border-radius:9px}
+      .primary-nav a:hover{background:rgba(70,172,212,.1)}
+      .primary-nav a::after{display:none}
+      .auth-area{margin-left:0}
+      .search-wrap{order:4;flex:1 1 100%;max-width:none;margin-left:0}
+      .search-panel{top:46px}
+      .anime-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 15px}
+      .layout{padding:22px 18px 68px}
+      .detail-body{grid-template-columns:220px minmax(0,1fr);gap:24px;padding:26px}
+      .detail-title{font-size:22px}
+      .float-tools{display:none}
+    }
+    @media(max-width:620px){
+      .announce{font-size:11px;justify-content:flex-start}
+      .anime-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 12px}
+      .card-title{font-size:12.5px}
+      .section-title{font-size:17.5px}
+      .section-title .en{display:none}
+      .section-sub{display:none}
+      .auth-link{padding:6px 5px;font-size:12.5px}
+      .auth-register{padding:7px 11px;font-size:12.5px}
+      .brand-mark{width:34px;height:34px}
+      .brand-cn{font-size:21px}
+      .brand-sub{font-size:8.5px}
+      .sidebar{padding:0}
+      .side-card{padding:15px 11px 12px;border-radius:14px}
+      .detail-body{grid-template-columns:1fr;gap:18px;padding:22px 18px 20px}
+      .detail-poster{max-width:190px;margin:0 auto}
+      .detail-title{margin-right:30px;font-size:21px;text-align:center}
+      .detail-kicker{text-align:center}
+      .detail-tags{justify-content:center}
+      .detail-desc{text-align:center}
+      .btn.ext{margin-left:0}
+      .detail-actions{justify-content:center}
+      .detail-foot{text-align:center;justify-content:center}
+      .modal-layer{padding:12px}
+      .detail-body{padding-top:26px}
+      .mini-pad{padding:26px 20px 22px}
+      .footer-inner{flex-direction:column;align-items:flex-start;gap:12px}
+      .catalog-head{align-items:center}
+    }
+    @media(max-width:420px){
+      .anime-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
+      .card-title{font-size:13px}
+      .auth-area .auth-link:first-child{display:none}
+      .day-tab{font-size:11.5px}
+      .layout{padding-left:13px;padding-right:13px}
+    }
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+    }
+  </style>
+</head>
+<body>
+  <div class="announce" role="note">动漫科<b>「AniBK」</b>专注于动漫收藏&amp;整理，欢迎使用番组百科之动漫科！</div>
+
+  <header class="header" id="siteHeader">
+    <div class="header-inner">
+      <a class="brand" href="/anibk/" aria-label="动漫科 AniBK 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 4.6l7.2 7.4L5 19.4V4.6z" fill="currentColor"/><path d="M13.2 7.2c1.8-2.9 4.6-3.8 6.2-3.6-.1 2.9-1.2 5.6-4.1 7.2l-2.1-3.6z" fill="currentColor" opacity=".8"/><circle cx="16.8" cy="16.9" r="1.5" fill="currentColor" opacity=".85"/></svg>
+        </span>
+        <span class="brand-text"><span class="brand-cn">动漫科</span><span class="brand-sub">ANIBK · 番组百科</span></span>
+      </a>
+
+      <nav class="primary-nav" id="primaryNav" aria-label="主导航">
+        <a href="#latest">目录</a>
+        <a href="#latest" data-filter="soon">1月新番<span class="nav-dot"></span></a>
+        <a href="#schedule">每周放送</a>
+        <a href="#jp">最新更新</a>
+      </nav>
+
+      <form class="search-wrap" id="searchForm" role="search" autocomplete="off">
+        <div class="search-shell">
+          <select class="search-type" id="searchType" aria-label="搜索分类"><option>动画</option><option>角色</option><option>公司</option><option>人员</option></select>
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+          <input class="search-input" id="searchInput" type="search" placeholder="请用空格把关键词隔开" aria-label="搜索番组" aria-controls="searchPanel" aria-expanded="false" />
+          <button class="search-clear" id="searchClear" type="button" aria-label="清空搜索">×</button>
+        </div>
+        <div class="search-panel" id="searchPanel" role="listbox" aria-label="搜索结果"></div>
+      </form>
+
+      <div class="auth-area" id="authArea">
+        <button class="auth-link" type="button" data-auth="login">登录</button>
+        <button class="auth-register" type="button" data-auth="register">注册</button>
+        <div class="user-chip" id="userChip"><span class="avatar" id="userAvatar">A</span><span class="uname" id="userName"></span><button class="logout" id="logoutBtn" type="button" title="退出登录" aria-label="退出登录">×</button></div>
+      </div>
+
+      <button class="mobile-toggle" id="mobileToggle" type="button" aria-label="打开菜单" aria-expanded="false"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="latest" id="latest" aria-labelledby="latestTitle">
+      <div class="section-head">
+        <h1 class="section-title" id="latestTitle">最新动画<span class="en">New Anime</span></h1>
+        <a class="more-link" href="#jp">更多<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+      <div class="anime-grid" id="latestGrid">
+        {latestAnime.map((a, i) => (
+          <article class="anime-card is-soon" tabindex="0" role="button" aria-label={`查看 ${a.title}`} style={`--hue:${(a.id * 37) % 360};--i:${i}`} data-anime={JSON.stringify({ ...a, source: "最新动画" })}>
+            <div class="poster">
+              <span class="poster-ghost" aria-hidden="true">{a.title.slice(0, 1)}</span>
+              {a.img && <img src={a.img} alt={a.title} loading={i < 6 ? "eager" : "lazy"} decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('is-loaded')" onerror="this.style.display='none'" />}
+              <span class="badge">新番</span>
+              <span class="fav-flag" aria-hidden="true">★</span>
+            </div>
+            <h2 class="card-title" title={a.title}>{a.title}</h2>
+            <div class="card-meta"><span class="status-dot"></span><span>{a.status || "未播放"}</span>{a.date && <><span class="sep">·</span><span class="date">{a.date}</span></>}</div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <aside class="sidebar" id="schedule" aria-label="每周放送表">
+      <div class="side-card">
+        <div class="side-head">
+          <h2 class="side-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h2M12 14h2M16 14h.01M8 17h2M12 17h2"/></svg>每周放送表</h2>
+          <a class="side-more" href="#schedule" id="expandSchedule">更多 / 其他 ›</a>
+        </div>
+        <div class="day-tabs" role="tablist" aria-label="选择星期">
+          {days.map((d) => <button class="day-tab" type="button" role="tab" data-day={d} aria-selected={d === today ? "true" : "false"}>{d}</button>)}
+        </div>
+        {days.map((d, di) => (
+          <div class="schedule-list" data-schedule={d} role="tabpanel" aria-label={`${d}放送`} hidden={d !== today}>
+            {schedule[d].map((s, i) => (
+              <div class="sched-item" tabindex="0" role="button" aria-label={`${s.title} ${s.time} ${s.ep}`} style={`--hue:${(s.title.length * 47 + i * 31 + di * 17) % 360};--i:${i}`} data-sched={JSON.stringify({ title: s.title, ep: s.ep, station: s.station, time: s.time })}>
+                <div class="sched-art" aria-hidden="true"><span class="sched-ghost">{s.title.slice(0, 1)}</span>{s.img && <img src={s.img} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'" />}</div>
+                <div class="sched-info">
+                  <div class="sched-title">{s.title}</div>
+                  <div class="sched-station">{s.station}</div>
+                  <div class="sched-line"><span class="sched-time">{s.time}</span><span>{s.ep}</span>{s.fresh && <span class="sched-fresh">NEW!</span>}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+        <div class="sched-foot"><span><span class="live-dot"></span>放送时间仅供参考</span><span id="scheduleDayLabel">{today}档</span></div>
+      </div>
+    </aside>
+
+    <div class="catalogs">
+      {updateSections.map((sec, si) => (
+        <>
+          {si > 0 && <hr class="section-divider" />}
+          <section class="catalog-section" id={sec.key} aria-labelledby={`title-${sec.key}`}>
+            <div class="catalog-head">
+              <div class="titles">
+                <h2 class="section-title" id={`title-${sec.key}`}>{sec.title}<span class="en">{sec.key === "jp" ? "Latest" : sec.key === "cn" ? "Chinese" : "Motion Comic"}</span></h2>
+                <div class="subline">{sec.sub} · 共 {sec.items.length} 部</div>
+              </div>
+              <a class="more-link" href="#latest">返回顶部<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></a>
+            </div>
+            <div class="anime-grid">
+              {sec.items.map((a, i) => (
+                <article class="anime-card" tabindex="0" role="button" aria-label={`查看 ${a.title}`} style={`--hue:${(a.id * 37 + si * 41) % 360};--i:${i}`} data-anime={JSON.stringify({ ...a, source: sec.title })}>
+                  <div class="poster">
+                    <span class="poster-ghost" aria-hidden="true">{a.title.slice(0, 1)}</span>
+                    {a.img && <img src={a.img} alt={a.title} loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('is-loaded')" onerror="this.style.display='none'" />}
+                    {a.ep && <span class="ep-chip">{a.ep}</span>}
+                    <span class="fav-flag" aria-hidden="true">★</span>
+                  </div>
+                  <h3 class="card-title" title={a.title}>{a.title}</h3>
+                  <div class="card-meta"><span class="status-dot"></span><span>{a.status || "连载"}</span>{a.ep && <><span class="sep">·</span><span>{a.ep}</span></>}<span class="date">{(a.date || "").replace("2026-", "").replace("2025-", "")}</span></div>
+                </article>
+              ))}
+            </div>
+          </section>
+        </>
+      ))}
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <div class="footer-brand"><b>动漫科 AniBK</b><span>动漫收藏 &amp; 整理 · 番组百科</span></div>
+        <div class="footer-note">页面数据为公开目录快照，番组版权归原作者及制作方所有。</div>
+      </div>
+      <div class="footer-links"><a href="#latest">最新动画</a><a href="#jp">最新更新</a><a href="#cn">国产动画</a><a href="#dtmh">动态漫</a><a href="#schedule">放送表</a></div>
+    </div>
+  </footer>
+
+  <div class="float-tools" aria-label="快捷工具">
+    <div class="lang-group" role="group" aria-label="语言">
+      <button class="lang-btn active" type="button" data-lang="ZH">ZH</button>
+      <button class="lang-btn" type="button" data-lang="RAW">RAW</button>
+      <button class="lang-btn" type="button" data-lang="EN">EN</button>
+    </div>
+    <button class="tool-btn" type="button" data-tool="feedback" title="反馈">反馈</button>
+    <button class="tool-btn" type="button" data-tool="report" title="报错">报错</button>
+  </div>
+  <button class="back-top" id="backTop" type="button" aria-label="返回顶部"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+
+  <div class="modal-layer" id="detailModal" role="dialog" aria-modal="true" aria-label="番组详情">
+    <div class="modal-card">
+      <button class="modal-x" type="button" data-close="detailModal" aria-label="关闭">×</button>
+      <div class="detail-body" id="detailBody"></div>
+    </div>
+  </div>
+
+  <div class="modal-layer" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="modal-card mini-modal">
+      <button class="modal-x" type="button" data-close="authModal" aria-label="关闭">×</button>
+      <div class="mini-pad">
+        <div class="mini-brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 4.6l7.2 7.4L5 19.4V4.6z" fill="currentColor"/><path d="M13.2 7.2c1.8-2.9 4.6-3.8 6.2-3.6-.1 2.9-1.2 5.6-4.1 7.2l-2.1-3.6z" fill="currentColor" opacity=".8"/></svg></span><span class="brand-cn">动漫科</span></div>
+        <h2 class="mini-title" id="authTitle">登录 AniBK</h2>
+        <p class="mini-sub" id="authSub">收藏喜欢的番组，随时整理你的追番清单。</p>
+        <div class="auth-tabs" role="tablist"><button class="auth-tab active" type="button" role="tab" data-authtab="login">登录</button><button class="auth-tab" type="button" role="tab" data-authtab="register">注册</button></div>
+        <form id="authForm" novalidate>
+          <div class="field"><label for="authUser">用户名</label><input id="authUser" name="username" type="text" maxlength="20" placeholder="输入你的昵称" autocomplete="username" /></div>
+          <div class="field"><label for="authPass">密码</label><input id="authPass" name="password" type="password" maxlength="40" placeholder="至少 4 位字符" autocomplete="current-password" /></div>
+          <div class="auth-error" id="authError" role="alert"></div>
+          <button class="btn primary submit-wide" id="authSubmit" type="submit">登录</button>
+        </form>
+        <div class="mini-note">本地体验账号：账号与收藏仅保存在当前浏览器中，不会上传到服务器。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-layer" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
+    <div class="modal-card mini-modal">
+      <button class="modal-x" type="button" data-close="feedbackModal" aria-label="关闭">×</button>
+      <div class="mini-pad">
+        <h2 class="mini-title" id="feedbackTitle">反馈与报错</h2>
+        <p class="mini-sub" id="feedbackSub">发现页面问题？告诉我们，让动漫科变得更好。</p>
+        <form id="feedbackForm">
+          <div class="field"><label for="feedbackText">反馈内容</label><textarea id="feedbackText" maxlength="500" placeholder="描述你遇到的问题或建议…" required></textarea></div>
+          <button class="btn primary submit-wide" type="submit">提交反馈</button>
+        </form>
+        <div class="mini-note">本地复刻页：提交的内容会保存在当前浏览器，不会发送到网络。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script is:inline>
+    (() => {
+      const $ = (s, el = document) => el.querySelector(s);
+      const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const store = {
+        get(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } },
+        set(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} }
+      };
+      const FAV_KEY = "anibk:favorites:v1", WATCH_KEY = "anibk:watched:v1";
+      let favs = store.get(FAV_KEY, []), watched = store.get(WATCH_KEY, []);
+      const isFav = id => favs.includes(id);
+      const isWatched = id => watched.includes(id);
+
+      function toast(msg) {
+        const el = document.createElement("div"); el.className = "toast"; el.textContent = msg;
+        $("#toastStack").appendChild(el);
+        setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 260); }, 2400);
+      }
+
+      /* header scroll */
+      const header = $("#siteHeader"), backTop = $("#backTop");
+      const onScroll = () => { const y = window.scrollY; header.classList.toggle("scrolled", y > 8); backTop.classList.toggle("show", y > 560); };
+      window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
+      backTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+
+      /* mobile nav */
+      const toggle = $("#mobileToggle");
+      toggle.addEventListener("click", () => { const open = header.classList.toggle("nav-open"); toggle.setAttribute("aria-expanded", String(open)); });
+      $$("#primaryNav a").forEach(a => a.addEventListener("click", () => { header.classList.remove("nav-open"); toggle.setAttribute("aria-expanded", "false"); }));
+
+      /* favorites reflection on cards */
+      function syncCardFavs() { $$(".anime-card").forEach(c => { try { const a = JSON.parse(c.dataset.anime); c.classList.toggle("is-fav", isFav(a.id)); } catch {} }); }
+      syncCardFavs();
+
+      /* search index */
+      const allItems = new Map();
+      $$(".anime-card").forEach(c => { try { const a = JSON.parse(c.dataset.anime); if (!allItems.has(a.id)) allItems.set(a.id, a); } catch {} });
+      const searchInput = $("#searchInput"), searchClear = $("#searchClear"), searchPanel = $("#searchPanel"), searchType = $("#searchType");
+
+      function renderSearch(query) {
+        const q = query.trim().toLowerCase();
+        const tokens = q.split(/\s+/).filter(Boolean);
+        if (!q) {
+          searchPanel.innerHTML = '<div class="search-hint">输入关键词开始搜索 · 支持空格分隔多个关键词</div>';
+          searchPanel.classList.add("open"); searchInput.setAttribute("aria-expanded", "true"); return;
+        }
+        if (searchType.value !== "动画") {
+          searchPanel.innerHTML = `<div class="search-empty">「${esc(searchType.value)}」分类数据暂未收录，试试搜索动画吧。</div>`;
+          searchPanel.classList.add("open"); searchInput.setAttribute("aria-expanded", "true"); return;
+        }
+        const results = Array.from(allItems.values()).filter(a => { const hay = (a.title + " " + (a.source || "")).toLowerCase(); return tokens.every(t => hay.includes(t)); }).slice(0, 9);
+        if (!results.length) {
+          searchPanel.innerHTML = '<div class="search-empty">没有找到相关番组，换个关键词试试～</div>';
+        } else {
+          searchPanel.innerHTML = `<div class="search-hint">找到 ${results.length} 条相关番组</div>` + results.map(a => {
+            const thumb = a.img ? `<img class="search-thumb" src="${esc(a.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : '<span class="search-thumb"></span>';
+            return `<button class="search-row" type="button" role="option" data-id="${a.id}">${thumb}<span class="search-info"><span class="search-title">${esc(a.title)}</span><span class="search-sub">${esc(a.source)} · ${esc(a.status || "")}${a.ep ? " · " + esc(a.ep) : ""}</span></span></button>`;
+          }).join("");
+        }
+        searchPanel.classList.add("open"); searchInput.setAttribute("aria-expanded", "true");
+      }
+      searchInput.addEventListener("input", () => { searchClear.classList.toggle("show", searchInput.value.length > 0); renderSearch(searchInput.value); });
+      searchInput.addEventListener("focus", () => { if (searchInput.value.trim()) renderSearch(searchInput.value); });
+      searchClear.addEventListener("click", () => { searchInput.value = ""; searchClear.classList.remove("show"); searchPanel.classList.remove("open"); searchInput.setAttribute("aria-expanded", "false"); searchInput.focus(); });
+      searchType.addEventListener("change", () => { if (searchInput.value.trim()) renderSearch(searchInput.value); });
+      $("#searchForm").addEventListener("submit", e => { e.preventDefault(); const first = $(".search-row", searchPanel); if (first) first.click(); });
+      searchInput.addEventListener("keydown", e => { if (e.key === "Escape") { searchPanel.classList.remove("open"); searchInput.setAttribute("aria-expanded", "false"); searchInput.blur(); } });
+      searchPanel.addEventListener("click", e => { const row = e.target.closest(".search-row"); if (!row) return; const item = allItems.get(Number(row.dataset.id)); if (item) { searchPanel.classList.remove("open"); searchInput.setAttribute("aria-expanded", "false"); openDetail(item); } });
+      document.addEventListener("click", e => { if (!e.target.closest(".search-wrap")) { searchPanel.classList.remove("open"); searchInput.setAttribute("aria-expanded", "false"); } });
+
+      /* weekly schedule tabs */
+      const tabs = $$(".day-tab"), lists = $$(".schedule-list"), dayLabel = $("#scheduleDayLabel");
+      function selectDay(day) {
+        tabs.forEach(t => { const on = t.dataset.day === day; t.classList.toggle("active", on); t.setAttribute("aria-selected", String(on)); });
+        lists.forEach(l => { l.hidden = l.dataset.schedule !== day; });
+        dayLabel.textContent = day + "档";
+      }
+      const initialDay = tabs.find(t => t.dataset.day === today) ? today : "周五";
+      tabs.forEach(t => t.addEventListener("click", () => selectDay(t.dataset.day)));
+      selectDay(initialDay);
+      lists.forEach(l => { $$(".sched-item", l).forEach(item => {
+        const open = () => { try { const s = JSON.parse(item.dataset.sched); showScheduleDetail(s); } catch {} };
+        item.addEventListener("click", open);
+        item.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+      }); });
+
+      /* detail modal */
+      const detailModal = $("#detailModal"), detailBody = $("#detailBody");
+      let activeAnime = null;
+      function openDetail(a) {
+        activeAnime = a;
+        const status = a.status || (a.ep ? "连载" : "番组资料");
+        const hue = (a.id * 37) % 360;
+        const dateText = a.date || "待定";
+        const sourceLine = a.source === "最新动画" ? `预计于 <b>${esc(dateText)}</b> 前后播出，目前处于未播放状态。` : `最近更新至 <b>${esc(a.ep || "最新话")}</b>，首播日期 <b>${esc(dateText)}</b>，当前热度 <b>${esc(a.heat ?? 0)}</b>。`;
+        detailBody.innerHTML = `
+          <div class="detail-poster" style="--hue:${hue}"><span class="poster-ghost" aria-hidden="true">${esc(a.title.slice(0, 1))}</span>${a.img ? `<img src="${esc(a.img)}" alt="${esc(a.title)}" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ""}</div>
+          <div class="detail-info">
+            <div class="detail-kicker">${esc(a.source || "番组资料")} · AniBK</div>
+            <h2 class="detail-title">${esc(a.title)}</h2>
+            <div class="detail-tags"><span class="tag ${a.ep ? "" : "gold"}">${a.ep ? "▶ 更新至 " + esc(a.ep) : "◇ " + esc(status)}</span><span class="tag plain">#${a.id}</span>${a.heat ? `<span class="tag plain">热度 ${a.heat}</span>` : ""}</div>
+            <div class="detail-grid">
+              <div class="detail-cell"><small>放送 / 连载状态</small><strong>${esc(status)}</strong></div>
+              <div class="detail-cell"><small>收录分区</small><strong>${esc(a.source || "番组目录")}</strong></div>
+              <div class="detail-cell"><small>首播 / 开播日期</small><strong>${esc(dateText)}</strong></div>
+              <div class="detail-cell"><small>最新话数</small><strong>${esc(a.ep || "尚未开播")}</strong></div>
+            </div>
+            <p class="detail-desc">${esc(a.title)} 已收录于动漫科的「${esc(a.source || "番组目录")}」。${sourceLine}</p>
+            <div class="detail-actions">
+              <button class="btn gold ${isFav(a.id) ? "on" : ""}" type="button" id="favToggle">${isFav(a.id) ? "★ 已收藏" : "☆ 收藏"}</button>
+              <button class="btn watched ${isWatched(a.id) ? "on" : ""}" type="button" id="watchToggle">${isWatched(a.id) ? "✓ 已看" : "标记已看"}</button>
+              <a class="btn ext" href="https://www.anibk.com/" target="_blank" rel="noopener noreferrer">前往 AniBK 查看 ↗</a>
+            </div>
+          </div>
+          <div class="detail-foot">提示：按 Esc 或点击空白处可关闭详情 · 收藏与追番记录保存在本机浏览器</div>`;
+        const favBtn = $("#favToggle"), watchBtn = $("#watchToggle");
+        favBtn.addEventListener("click", () => { favs = isFav(a.id) ? favs.filter(x => x !== a.id) : [...favs, a.id]; store.set(FAV_KEY, favs); favBtn.classList.toggle("on", isFav(a.id)); favBtn.textContent = isFav(a.id) ? "★ 已收藏" : "☆ 收藏"; syncCardFavs(); toast(isFav(a.id) ? "已加入我的收藏" : "已取消收藏"); });
+        watchBtn.addEventListener("click", () => { watched = isWatched(a.id) ? watched.filter(x => x !== a.id) : [...watched, a.id]; store.set(WATCH_KEY, watched); watchBtn.classList.toggle("on", isWatched(a.id)); watchBtn.textContent = isWatched(a.id) ? "✓ 已看" : "标记已看"; toast(isWatched(a.id) ? "已标记为看过" : "已取消已看标记"); });
+        detailModal.classList.add("open"); document.body.style.overflow = "hidden";
+      }
+      function showScheduleDetail(s) {
+        activeAnime = null;
+        detailBody.innerHTML = `
+          <div class="detail-poster" style="--hue:${(s.title.length * 47) % 360}"><span class="poster-ghost" aria-hidden="true">${esc(s.title.slice(0, 1))}</span></div>
+          <div class="detail-info"><div class="detail-kicker">每周放送 · ${esc(s.station)}</div><h2 class="detail-title">${esc(s.title)}</h2>
+          <div class="detail-tags"><span class="tag">▶ ${esc(s.time)} 放送</span><span class="tag gold">${esc(s.ep)}</span><span class="tag plain">${esc(dayLabel.textContent)}</span></div>
+          <div class="detail-grid"><div class="detail-cell"><small>放送时间</small><strong>${esc(s.time)}</strong></div><div class="detail-cell"><small>最新话数</small><strong>${esc(s.ep)}</strong></div><div class="detail-cell"><small>放送地区</small><strong>${esc(s.station)}</strong></div><div class="detail-cell"><small>放送日</small><strong>${esc(dayLabel.textContent)}</strong></div></div>
+          <p class="detail-desc"><b>${esc(s.title)}</b> 将于${esc(dayLabel.textContent)} ${esc(s.time)} 在${esc(s.station)}放送，本次为 <b>${esc(s.ep)}</b>。放送时间仅供参考，请以官方实际播出为准。</p>
+          <div class="detail-actions"><a class="btn ext" style="margin-left:0" href="https://www.anibk.com/" target="_blank" rel="noopener noreferrer">查看完整放送信息 ↗</a></div></div>
+          <div class="detail-foot">提示：按 Esc 或点击空白处可关闭</div>`;
+        detailModal.classList.add("open"); document.body.style.overflow = "hidden";
+      }
+      $$(".anime-card").forEach(c => {
+        const open = () => { try { openDetail(JSON.parse(c.dataset.anime)); } catch {} };
+        c.addEventListener("click", open);
+        c.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+      });
+
+      /* generic modal helpers */
+      function closeModal(el) { el.classList.remove("open"); if (!$$(".modal-layer.open").length) document.body.style.overflow = ""; }
+      $$(".modal-layer").forEach(layer => {
+        layer.addEventListener("click", e => { if (e.target === layer) closeModal(layer); });
+        $$("[data-close]", layer).forEach(btn => btn.addEventListener("click", () => closeModal(layer)));
+      });
+      document.addEventListener("keydown", e => { if (e.key === "Escape") { const open = $$(".modal-layer.open"); if (open.length) { e.preventDefault(); closeModal(open[open.length - 1]); } } });
+
+      /* local auth demo */
+      const authModal = $("#authModal"), authForm = $("#authForm"), authTitle = $("#authTitle"), authSub = $("#authSub"), authSubmit = $("#authSubmit"), authError = $("#authError"), userChip = $("#userChip");
+      let authMode = "login";
+      function setAuthMode(mode) {
+        authMode = mode;
+        $$(".auth-tab").forEach(t => t.classList.toggle("active", t.dataset.authtab === mode));
+        authTitle.textContent = mode === "login" ? "登录 AniBK" : "注册动漫科";
+        authSub.textContent = mode === "login" ? "收藏喜欢的番组，随时整理你的追番清单。" : "创建一个本地体验账号，开启专属追番收藏。";
+        authSubmit.textContent = mode === "login" ? "登录" : "注册并登录";
+        authError.classList.remove("show"); $("#authUser").value = ""; $("#authPass").value = "";
+        $("#authPass").autocomplete = mode === "login" ? "current-password" : "new-password";
+      }
+      function renderUser() { const name = store.get("anibk:session:v1", ""); if (name) { userChip.classList.add("show"); $$("#authArea [data-auth]").forEach(b => b.style.display = "none"); $("#userName").textContent = name; $("#userAvatar").textContent = name.slice(0, 1).toUpperCase(); } else { userChip.classList.remove("show"); $$("#authArea [data-auth]").forEach(b => b.style.display = ""); } }
+      renderUser();
+      $$("[data-auth]").forEach(b => b.addEventListener("click", () => { setAuthMode(b.dataset.auth); authModal.classList.add("open"); document.body.style.overflow = "hidden"; setTimeout(() => $("#authUser").focus(), 80); }));
+      $$(".auth-tab").forEach(t => t.addEventListener("click", () => setAuthMode(t.dataset.authtab)));
+      const err = msg => { authError.textContent = msg; authError.classList.add("show"); };
+      authForm.addEventListener("submit", e => {
+        e.preventDefault();
+        const name = $("#authUser").value.trim(), pass = $("#authPass").value;
+        if (name.length < 2) return err("用户名至少需要 2 个字符");
+        if (pass.length < 4) return err("密码至少需要 4 位字符");
+        if (authMode === "register") {
+          store.set("anibk:localUser:v1", { name, pass }); store.set("anibk:session:v1", name); renderUser(); closeModal(authModal); toast(`欢迎加入动漫科，${name}！`);
+        } else {
+          const user = store.get("anibk:localUser:v1", null);
+          if (!user) return err("还没有本地账号，请先切换到「注册」创建一个。");
+          if (user.name !== name || user.pass !== pass) return err("用户名或密码不正确，请重试。");
+          store.set("anibk:session:v1", name); renderUser(); closeModal(authModal); toast(`欢迎回来，${name}！`);
+        }
+      });
+      $("#logoutBtn").addEventListener("click", () => { try { localStorage.removeItem("anibk:session:v1"); } catch {} renderUser(); toast("已退出登录"); });
+
+      /* feedback / report */
+      const feedbackModal = $("#feedbackModal"), feedbackForm = $("#feedbackForm");
+      $$(".tool-btn").forEach(btn => btn.addEventListener("click", () => { const report = btn.dataset.tool === "report"; $("#feedbackTitle").textContent = report ? "报错反馈" : "意见建议"; $("#feedbackSub").textContent = report ? "发现番组信息或页面显示有误？请描述具体条目。" : "希望动漫科增加什么功能？欢迎告诉我们。"; $("#feedbackText").placeholder = report ? "例如：某番组的更新话数或放送时间有误…" : "写下你的建议…"; feedbackForm.reset(); feedbackModal.classList.add("open"); document.body.style.overflow = "hidden"; setTimeout(() => $("#feedbackText").focus(), 80); }));
+      feedbackForm.addEventListener("submit", e => { e.preventDefault(); const text = $("#feedbackText").value.trim(); if (!text) { toast("请先填写反馈内容"); return; } const list = store.get("anibk:feedback:v1", []); list.push({ text, at: Date.now() }); store.set("anibk:feedback:v1", list); closeModal(feedbackModal); toast("已收到你的反馈，感谢支持！"); });
+
+      /* language pill (visual switch) */
+      $$(".lang-btn").forEach(btn => btn.addEventListener("click", () => { $$(".lang-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); if (btn.dataset.lang !== "ZH") toast(`当前为中文体验版，${btn.dataset.lang} 语言包暂未上线`); }));
+
+      /* "1月新番" nav quick highlight */
+      $$('[data-filter="soon"]').forEach(a => a.addEventListener("click", () => { const grid = $("#latestGrid"); grid.scrollIntoView({ behavior: "smooth", block: "start" }); $$(".anime-card", grid).forEach((c, i) => { c.style.animation = "none"; void c.offsetWidth; c.style.animation = ""; c.style.animationDelay = (i * 24) + "ms"; }); }));
+      $("#expandSchedule").addEventListener("click", e => { e.preventDefault(); selectDay(today); $("#schedule").scrollIntoView({ behavior: "smooth", block: "center" }); });
+
+      window.addEventListener("resize", () => { if (window.innerWidth > 900 && header.classList.contains("nav-open")) { header.classList.remove("nav-open"); toggle.setAttribute("aria-expanded", "false"); } });
+    })();
+  </script>
+</body>
+</html>
