@@ -18,7 +18,7 @@ const initialFolderId = folders.some((folder) => folder.id === requestedFolderId
 	: null;
 ---
 
-<BaseLayout title="写新日记" description="写一篇新的 Markdown 日记。" user={user} active="studio">
+<BaseLayout title="写新日记" description="写一篇新的日记。" user={user} active="studio">
 	<DiaryEditor
 		userName={user.username}
 		folders={folders.map((folder) => ({ id: folder.id, name: folder.name }))}

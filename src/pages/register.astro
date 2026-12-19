@@ -31,7 +31,7 @@ const loginHref = next !== "/studio" ? `/login?next=${encodeURIComponent(next)}`
 >
 	<div class="auth-page">
 		<aside class="auth-aside" aria-labelledby="register-aside-title">
-			<span class="eyebrow"><span class="eyebrow__dot"></span> CREATE ACCOUNT · 创建账号</span>
+			<span class="eyebrow"><span class="eyebrow__dot"></span> 创建账号 · 写下今天</span>
 			<h1 class="auth-aside__title" id="register-aside-title">写下今天，<br /><em>从你的账号开始</em></h1>
 			<p class="auth-aside__lead">
 				每个人都可以在这里有一个自己的日记本。注册一个账号，就能直接进入私密日记，写下第一篇日记，给你的文字挑颜色、换字体、换一张喜欢的纸。
@@ -56,17 +56,17 @@ const loginHref = next !== "/studio" ? `/login?next=${encodeURIComponent(next)}`
 				<span class="shape shape--plus">+</span>
 				<span class="shape shape--square"></span>
 				<span class="shape shape--eye"></span>
-				<span class="doodle-text">NEW PAGE<br />NEW DIARY</span>
+				<span class="doodle-text">新的一页<br />新的日记</span>
 			</div>
 		</aside>
 
 		<section class="auth-card" aria-labelledby="register-card-title">
 			<div class="auth-card__head">
 				<div>
-					<span class="eyebrow"><span class="eyebrow__dot"></span> REGISTER</span>
+					<span class="eyebrow"><span class="eyebrow__dot"></span> 注册</span>
 					<h2 id="register-card-title">创建你的账号</h2>
 				</div>
-				<span class="auth-card__badge">YOUR DIARY</span>
+				<span class="auth-card__badge">你的日记本</span>
 			</div>
 			<RegisterForm next={next} client:load />
 			<p class="auth-switch">已经有账号了？ <a href={loginHref}>直接登录 <span aria-hidden="true">→</span></a></p>

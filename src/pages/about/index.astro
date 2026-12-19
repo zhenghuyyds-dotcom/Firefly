@@ -14,24 +14,24 @@ const writeHref = user ? "/studio/new" : setupRequired ? "/setup" : "/register";
 
 <BaseLayout
 	title="关于这本日记本"
-	description="Happy Diary 是一本每个人都能写的 Markdown 日记本，可以换文字颜色、字体和纸张背景。"
+	description="Happy Diary 是一本每个人都能写的日记本，可以换文字颜色、字体和纸张背景，也能用文件夹和标签整理日记。"
 	user={user}
 	active="about"
 >
 	<div class="about-page">
-		<span class="eyebrow"><span class="eyebrow__dot"></span> ABOUT THIS DIARY · 关于</span>
+		<span class="eyebrow"><span class="eyebrow__dot"></span> 关于这本日记本</span>
 		<h1>一本 <em>每个人都能写</em><br />的日记本。</h1>
 		<p class="about-page__lead">
-			这里曾经是一个个人站，现在被收拾成了一本简单的公共日记本。没有文章系统、评论、友链、搜索或别的需要照顾的栏目；
-			留下来的只有一件事：注册一个自己的账号，用 Markdown 把今天写下来。
+			这里曾经是一个个人站，现在被收拾成了一本简单的公共日记本。没有文章系统、评论、友链或别的需要照顾的栏目；
+			留下来的只有一件事：注册一个自己的账号，把今天写下来。
 		</p>
 
 		<div class="about-grid">
 			<article class="about-card">
 				<span class="about-card__num" aria-hidden="true">01</span>
-				<h2>Markdown 写作</h2>
+				<h2>直接在纸上写</h2>
 				<p>
-					在一个输入框里直接写字，右边实时预览。标题、加粗、斜体、删除线、引用、列表、待办、表格、链接和代码块都能直接用，点输入框左边的 ＋ 就能打开全部工具。
+					在一张可以换色的纸上直接打字。选中文字会弹出工具条，可以设置标题、加粗、斜体、下划线、颜色、字体、引用、列表和待办；标题、日期和天气想写就写，不写也能保存。
 				</p>
 			</article>
 			<article class="about-card">
@@ -45,19 +45,19 @@ const writeHref = user ? "/studio/new" : setupRequired ? "/setup" : "/register";
 				<span class="about-card__num" aria-hidden="true">03</span>
 				<h2>公开或私密</h2>
 				<p>
-					每个账号都有独立的私密日记，只能编辑自己的日记。每一篇都能自己决定：放进公开的日记本，或者设成仅自己可见。
+					每个账号都有独立的私密日记，只能编辑自己的日记。每一篇都能自己决定：放进公开的日记本，或者设成仅自己可见；私密日记还能用文件夹分类，用 #标签 搜索。
 				</p>
 			</article>
 		</div>
 
-		<pre class="about-code" aria-label="Markdown 示例"># 今天的小事
+		<pre class="about-code" aria-label="日记内容示例">今天的小事
 
-**开心** 的事用 *橙色* 记下来，给重要的句子加一点 **荧光标记**。
+开心的事用橙色记下来，给重要的句子加一点荧光标记。
 
-&gt; 生活不是等待风暴过去，而是学会在雨中给自己挑一个颜色。
+生活不是等待风暴过去，而是学会在雨中给自己挑一个颜色。
 
-- [x] 写下一件值得记住的小事
-- [ ] 明天记得早点睡</pre>
+☑ 写下一件值得记住的小事
+☐ 明天记得早点睡</pre>
 
 		<div class="about-actions">
 			<a class="btn btn--primary btn--big" href={writeHref}>

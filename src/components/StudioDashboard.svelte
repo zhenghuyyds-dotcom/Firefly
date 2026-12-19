@@ -290,7 +290,7 @@ async function logout() {
 <div class="studio-shell" data-ready={ready}>
 	<section class="studio-hero">
 		<div class="studio-hero__copy">
-			<span class="eyebrow"><span class="eyebrow__dot"></span> PRIVATE DIARY · 私密日记</span>
+			<span class="eyebrow"><span class="eyebrow__dot"></span> 私密日记 · 只属于你</span>
 			<h1>
 				你好，{user.username}。<br />
 				<span class="studio-hero__accent">今天想写点什么？</span>

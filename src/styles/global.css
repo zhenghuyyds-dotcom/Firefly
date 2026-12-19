@@ -5952,7 +5952,7 @@ html[data-theme="dark"] .site-footer__bottom {
 	}
 
 	.desk-item__index::after {
-		content: "DIARY ENTRY";
+		content: "日记";
 		font-family: var(--font-mono);
 		font-size: 0.6rem;
 		font-weight: 700;

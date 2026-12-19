@@ -143,7 +143,7 @@ async function handleSubmit(event: SubmitEvent) {
 				name="setup-code"
 				autocomplete="off"
 				maxlength="128"
-				placeholder="部署时设置的 SETUP_CODE"
+				placeholder="输入部署时设置的初始化口令"
 				bind:value={setupCode}
 				disabled={submitting}
 			/>

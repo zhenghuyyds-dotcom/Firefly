@@ -1122,7 +1122,7 @@ onMount(() => {
 				<span aria-hidden="true">←</span> 私密日记
 			</a>
 			<div class="editor-topbar__title">
-				<span class="editor-topbar__kicker">{savedId ? "EDITING · 编辑日记" : "NEW ENTRY · 新日记"}</span>
+				<span class="editor-topbar__kicker">{savedId ? "编辑日记 · 修改这一页" : "新日记 · 写下今天"}</span>
 				<span class="editor-topbar__author">{userName} 的日记本</span>
 			</div>
 		</div>
@@ -1150,7 +1150,6 @@ onMount(() => {
 				disabled={saving}
 			>
 				{saving ? "保存中…" : savedId ? "保存修改" : "保存日记"}
-				<kbd>Ctrl S</kbd>
 			</button>
 		</div>
 	</header>
@@ -1228,7 +1227,7 @@ onMount(() => {
 			onmousedown={handlePaneMouseDown}
 		>
 			<div class="pane-header">
-				<span class="pane-label"><span class="pane-letter">A</span> 写下今天</span>
+				<span class="pane-label"><span class="pane-letter">写</span> 写下今天</span>
 				<span class="pane-hint">选中调格式 · 左侧拖动排序</span>
 			</div>
 			<div class="diary-head-fields">
@@ -1386,7 +1385,7 @@ onMount(() => {
 					class:tool-btn--active={formatState.block === "H1"}
 					title="一级标题"
 					aria-label="一级标题"
-					onclick={() => toggleBlock("H1")}>H1</button
+					onclick={() => toggleBlock("H1")}>一级</button
 				>
 				<button
 					type="button"
@@ -1394,7 +1393,7 @@ onMount(() => {
 					class:tool-btn--active={formatState.block === "H2"}
 					title="二级标题"
 					aria-label="二级标题"
-					onclick={() => toggleBlock("H2")}>H2</button
+					onclick={() => toggleBlock("H2")}>二级</button
 				>
 				<button
 					type="button"
@@ -1402,7 +1401,7 @@ onMount(() => {
 					class:tool-btn--active={formatState.block === "H3"}
 					title="三级标题"
 					aria-label="三级标题"
-					onclick={() => toggleBlock("H3")}>H3</button
+					onclick={() => toggleBlock("H3")}>三级</button
 				>
 				<span class="selection-toolbar__divider" aria-hidden="true"></span>
 				<button
@@ -1412,7 +1411,7 @@ onMount(() => {
 					title="加粗"
 					aria-label="加粗"
 					aria-pressed={formatState.bold}
-					onclick={() => runCommand("bold")}>B</button
+					onclick={() => runCommand("bold")}>粗</button
 				>
 				<button
 					type="button"
@@ -1421,7 +1420,7 @@ onMount(() => {
 					title="斜体"
 					aria-label="斜体"
 					aria-pressed={formatState.italic}
-					onclick={() => runCommand("italic")}>I</button
+					onclick={() => runCommand("italic")}>斜</button
 				>
 				<button
 					type="button"
@@ -1430,7 +1429,7 @@ onMount(() => {
 					title="下划线"
 					aria-label="下划线"
 					aria-pressed={formatState.underline}
-					onclick={() => runCommand("underline")}>U</button
+					onclick={() => runCommand("underline")}>下</button
 				>
 				<button
 					type="button"
@@ -1439,7 +1438,7 @@ onMount(() => {
 					title="删除线"
 					aria-label="删除线"
 					aria-pressed={formatState.strike}
-					onclick={() => runCommand("strikeThrough")}>S</button
+					onclick={() => runCommand("strikeThrough")}>删</button
 				>
 				<span class="selection-toolbar__divider" aria-hidden="true"></span>
 				<button

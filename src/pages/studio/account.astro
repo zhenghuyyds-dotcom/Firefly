@@ -19,7 +19,7 @@ const updated = Astro.url.searchParams.get("updated") === "1";
 >
 	<div class="auth-page account-page">
 		<aside class="auth-aside" aria-labelledby="account-aside-title">
-			<span class="eyebrow"><span class="eyebrow__dot"></span> ACCOUNT SETTINGS · 账号设置</span>
+			<span class="eyebrow"><span class="eyebrow__dot"></span> 账号设置</span>
 			<h1 class="auth-aside__title" id="account-aside-title">把钥匙换成<br /><em>你习惯的那一把</em></h1>
 			<p class="auth-aside__lead">
 				想换一个更好记的账号名，或者把现在的密码换成新的，都在右边完成；
@@ -45,17 +45,17 @@ const updated = Astro.url.searchParams.get("updated") === "1";
 				<span class="shape shape--plus">+</span>
 				<span class="shape shape--square"></span>
 				<span class="shape shape--eye"></span>
-				<span class="doodle-text">NEW KEY<br />SAME DIARY</span>
+				<span class="doodle-text">换一把钥匙<br />同一本日记</span>
 			</div>
 		</aside>
 
 		<section class="auth-card account-card" aria-labelledby="account-card-title">
 			<div class="auth-card__head">
 				<div>
-					<span class="eyebrow"><span class="eyebrow__dot"></span> ACCOUNT SETTINGS</span>
+					<span class="eyebrow"><span class="eyebrow__dot"></span> 账号设置</span>
 					<h2 id="account-card-title">修改账号与密码</h2>
 				</div>
-				<span class="auth-card__badge">PRIVATE KEYS</span>
+				<span class="auth-card__badge">只属于你</span>
 			</div>
 			<AccountSettings username={user.username} justUpdated={updated} client:load />
 		</section>

@@ -52,11 +52,11 @@ export const PAPER_COLORS: readonly ColorOption[] = [
 ];
 
 export const FONT_STYLES: readonly { name: string; value: FontStyleValue; sample: string }[] = [
-	{ name: "默认", value: "sans", sample: "Aa" },
-	{ name: "衬线", value: "serif", sample: "Aa" },
-	{ name: "等宽", value: "mono", sample: "Aa" },
-	{ name: "手写", value: "hand", sample: "字" },
-	{ name: "醒目", value: "display", sample: "Aa" },
+	{ name: "默认", value: "sans", sample: "永" },
+	{ name: "衬线", value: "serif", sample: "永" },
+	{ name: "等宽", value: "mono", sample: "永" },
+	{ name: "手写", value: "hand", sample: "永" },
+	{ name: "醒目", value: "display", sample: "永" },
 ];
 
 export const FONT_FAMILY_CSS: Record<FontStyleValue, string> = {
