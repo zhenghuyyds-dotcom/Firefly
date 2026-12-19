@@ -95,11 +95,11 @@ async function handleSubmit(event: SubmitEvent) {
 		{#if submitting}
 			正在翻开日记本…
 		{:else}
-			进入我的书桌 <span aria-hidden="true">→</span>
+			进入私密日记 <span aria-hidden="true">→</span>
 		{/if}
 	</button>
 
 	<p class="auth-form__foot">
-		登录后就能回到自己的书桌：写日记、调颜色、换纸张，也可以把某一篇设为仅自己可见。
+		登录后就能回到自己的私密日记：写日记、调颜色、换纸张，也可以把某一篇设为仅自己可见。
 	</p>
 </form>

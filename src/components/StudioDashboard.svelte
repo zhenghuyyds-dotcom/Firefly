@@ -77,7 +77,7 @@ async function logout() {
 <div class="studio-shell">
 	<section class="studio-hero">
 		<div class="studio-hero__copy">
-			<span class="eyebrow"><span class="eyebrow__dot"></span> MY DESK · 我的书桌</span>
+			<span class="eyebrow"><span class="eyebrow__dot"></span> PRIVATE DIARY · 私密日记</span>
 			<h1>
 				你好，{user.username}。<br />
 				<span class="studio-hero__accent">今天想写点什么？</span>

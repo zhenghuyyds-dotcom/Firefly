@@ -1,5 +1,5 @@
 /* =========================================================
-   Firefly Diary — Neo-brutalist × Memphis
+   Happy Diary — Neo-brutalist × Memphis
    Design tokens
    ========================================================= */
 :root {
@@ -351,10 +351,10 @@ kbd {
 	display: flex;
 	flex-direction: column;
 	line-height: 1.05;
-	font-family: var(--font-mono);
-	font-size: 0.92rem;
-	font-weight: 800;
-	letter-spacing: -0.03em;
+	font-family: var(--font-sans);
+	font-size: 1.02rem;
+	font-weight: 900;
+	letter-spacing: 0.04em;
 }
 
 .site-brand__name small {
@@ -414,6 +414,46 @@ kbd {
 	align-items: center;
 	gap: 8px;
 	margin-left: auto;
+}
+
+.theme-switcher {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 36px;
+	flex: none;
+	padding: 0 4px 0 8px;
+	background: #fffdf5;
+	border: 2px solid var(--ink);
+	border-radius: 999px;
+	box-shadow: 2px 2px 0 var(--ink);
+	color: var(--ink);
+	color-scheme: light;
+	cursor: pointer;
+}
+
+.theme-switcher:focus-within {
+	outline: 3px solid var(--violet);
+	outline-offset: 2px;
+}
+
+.theme-switcher__icon {
+	font-size: 0.96rem;
+	font-weight: 800;
+	line-height: 1;
+}
+
+.theme-select {
+	padding: 2px 1px;
+	background: transparent;
+	border: 0;
+	outline: none;
+	color: var(--ink);
+	font-family: var(--font-sans);
+	font-size: 0.74rem;
+	font-weight: 800;
+	line-height: 1.4;
+	cursor: pointer;
 }
 
 .site-header__user {
@@ -4212,7 +4252,9 @@ kbd {
 	background: var(--acid);
 	color: var(--ink);
 	border-radius: 5px;
+	font-family: var(--font-display);
 	font-size: 1.25rem;
+	font-weight: 900;
 	font-style: italic;
 	transform: rotate(-4deg);
 }
@@ -4255,6 +4297,555 @@ kbd {
 	font-family: var(--font-mono);
 	font-size: 0.68rem;
 	color: rgba(255, 253, 245, 0.5);
+}
+
+/* =========================================================
+   Theme: dark (also follows system when data-theme-mode=system)
+   ========================================================= */
+html[data-theme="dark"] {
+	--ink: #f2eee1;
+	--paper: #141413;
+	--cream: #211f1a;
+	--acid: #d5f54c;
+	--coral: #ff8585;
+	--sun: #ffd166;
+	--sky: #67ccff;
+	--pink: #f5a0e8;
+	--mint: #45d9af;
+	--violet: #b8a0ff;
+	--muted: #b8b1a3;
+	--surface: #1d1c19;
+	--surface-2: #25231f;
+	--surface-3: #2e2b25;
+	color-scheme: dark;
+}
+
+html[data-theme="dark"] ::selection {
+	background: var(--acid);
+	color: #111111;
+}
+
+html[data-theme="dark"] .skip-link {
+	color: #111111;
+	border-color: #111111;
+	box-shadow: 4px 4px 0 #111111;
+}
+
+/* The bright acid header keeps dark ink for contrast and brand continuity. */
+html[data-theme="dark"] .site-header {
+	--ink: #111111;
+	--paper: #fffdf5;
+	--muted: #4a463f;
+	background: var(--acid);
+	color: #111111;
+}
+
+/* Buttons */
+html[data-theme="dark"] .btn {
+	background: var(--surface-2);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .btn--primary {
+	background: var(--acid);
+	color: #111111;
+}
+
+html[data-theme="dark"] .btn--secondary {
+	background: var(--sky);
+	color: #111111;
+}
+
+html[data-theme="dark"] .btn--pink {
+	background: var(--pink);
+	color: #111111;
+}
+
+html[data-theme="dark"] .btn--danger {
+	background: var(--coral);
+	color: #111111;
+}
+
+html[data-theme="dark"] .btn--ghost {
+	background: var(--surface-2);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .btn--danger-ghost {
+	background: var(--surface-2);
+	color: #ff9c9c;
+}
+
+html[data-theme="dark"] .btn kbd {
+	background: rgba(0, 0, 0, 0.12);
+	color: #111111;
+	border-color: #111111;
+}
+
+/* Home */
+html[data-theme="dark"] .hero__lead {
+	color: #d8d2c5;
+}
+
+html[data-theme="dark"] .hero__lead strong {
+	color: #111111;
+}
+
+html[data-theme="dark"] .hero-title__solid {
+	color: #111111;
+}
+
+html[data-theme="dark"] .hero-title__sticker {
+	background: var(--acid);
+	color: #111111;
+	border-color: #111111;
+}
+
+html[data-theme="dark"] .memo-card,
+html[data-theme="dark"] .mini-font-card {
+	background: var(--surface);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .memo-card__top {
+	border-bottom-color: rgba(242, 238, 225, 0.24);
+}
+
+html[data-theme="dark"] .memo-card__quote .hl-yellow {
+	color: #111111;
+}
+
+html[data-theme="dark"] .memo-card__quote .ink-coral {
+	color: #ff8585;
+}
+
+html[data-theme="dark"] .memo-card__quote .ink-sky {
+	color: #67ccff;
+}
+
+html[data-theme="dark"] .mini-swatch-card {
+	--ink: #111111;
+	--paper: #fffdf5;
+	--muted: #4a463f;
+	color: #111111;
+}
+
+html[data-theme="dark"] .marquee {
+	background: #0b0b0a;
+	color: var(--ink);
+	border-color: var(--ink);
+}
+
+html[data-theme="dark"] .section-head h2 em,
+html[data-theme="dark"] .page-hero h1 em,
+html[data-theme="dark"] .auth-aside__title em,
+html[data-theme="dark"] .studio-hero__accent,
+html[data-theme="dark"] .about-page h1 em {
+	color: #111111;
+}
+
+/* Cards, archive and empty states */
+html[data-theme="dark"] .diary-card {
+	background: var(--surface);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .diary-card__foot {
+	background: var(--surface);
+}
+
+html[data-theme="dark"] .empty-state,
+html[data-theme="dark"] .page-hero__stamp {
+	background: var(--surface);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .empty-state__face {
+	color: #111111;
+}
+
+html[data-theme="dark"] .prose blockquote {
+	border-left-color: var(--paper-ink);
+}
+
+/* Home dark strip and acid CTA keep their own contrast */
+html[data-theme="dark"] .about-strip {
+	background: #1c1b18;
+	color: var(--ink);
+	border-color: var(--ink);
+}
+
+html[data-theme="dark"] .about-strip .eyebrow__dot {
+	border-color: var(--ink);
+}
+
+html[data-theme="dark"] .about-point__icon {
+	color: #111111;
+	border-color: rgba(242, 238, 225, 0.3);
+}
+
+html[data-theme="dark"] .cta-banner {
+	color: #111111;
+}
+
+/* Auth pages and forms */
+html[data-theme="dark"] .auth-points li,
+html[data-theme="dark"] .auth-card {
+	background: var(--surface);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .auth-points li {
+	box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="dark"] .auth-card__head,
+html[data-theme="dark"] .auth-switch {
+	border-color: rgba(242, 238, 225, 0.22);
+}
+
+html[data-theme="dark"] .auth-card__badge,
+html[data-theme="dark"] .auth-points__num {
+	color: #111111;
+}
+
+html[data-theme="dark"] .text-input {
+	background: #191816;
+	color: var(--ink);
+	box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme="dark"] .text-input::placeholder {
+	color: rgba(242, 238, 225, 0.42);
+}
+
+html[data-theme="dark"] .text-input:focus {
+	background: var(--surface-2);
+	box-shadow: 4px 4px 0 var(--ink);
+}
+
+html[data-theme="dark"] .password-row .btn {
+	background: var(--surface-2);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .password-row .btn:hover:not(:disabled) {
+	background: var(--acid);
+	color: #111111;
+}
+
+html[data-theme="dark"] .auth-switch a:hover {
+	color: #111111;
+}
+
+html[data-theme="dark"] .form-alert {
+	background: #48211d;
+	color: #ffd8d0;
+}
+
+html[data-theme="dark"] .setup-note {
+	background: #342f18;
+	color: #f5e7ad;
+}
+
+html[data-theme="dark"] .account-notice {
+	background: #153a2d;
+	color: #bff5dc;
+}
+
+html[data-theme="dark"] .account-section-title {
+	border-top-color: rgba(242, 238, 225, 0.22);
+}
+
+/* Studio dashboard */
+html[data-theme="dark"] .stat-card {
+	color: #111111;
+}
+
+html[data-theme="dark"] .toast {
+	background: var(--acid);
+	color: #111111;
+}
+
+html[data-theme="dark"] .toast--error {
+	background: #48211d;
+	color: #ffd8d0;
+}
+
+/* Editor */
+html[data-theme="dark"] .editor-meta,
+html[data-theme="dark"] .editor-pane {
+	background: var(--surface);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .pane-header {
+	background: #191816;
+}
+
+html[data-theme="dark"] .pane-letter {
+	color: #111111;
+}
+
+html[data-theme="dark"] .dirty-chip {
+	background: var(--surface);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .dirty-chip--dirty {
+	background: var(--sun);
+	color: #111111;
+}
+
+html[data-theme="dark"] .title-input::placeholder {
+	color: rgba(242, 238, 225, 0.38);
+}
+
+html[data-theme="dark"] .status-toggle {
+	background: var(--surface-2);
+}
+
+html[data-theme="dark"] .status-option:hover {
+	background: var(--surface-3);
+}
+
+html[data-theme="dark"] .status-option--active,
+html[data-theme="dark"] .status-option--active:hover {
+	background: var(--acid);
+	color: #111111;
+}
+
+html[data-theme="dark"] .status-option--active small {
+	color: rgba(17, 17, 17, 0.72);
+}
+
+html[data-theme="dark"] .md-toolbar,
+html[data-theme="dark"] .style-tabs,
+html[data-theme="dark"] .composer-tools .md-toolbar {
+	background: #211f1c;
+}
+
+html[data-theme="dark"] .md-toolbar button,
+html[data-theme="dark"] .style-tab:hover {
+	background: #1b1a17;
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .md-toolbar button:hover {
+	background: var(--acid);
+	color: #111111;
+}
+
+html[data-theme="dark"] .md-toolbar__divider {
+	background: rgba(242, 238, 225, 0.22);
+}
+
+html[data-theme="dark"] .composer-input-row,
+html[data-theme="dark"] .editor-textarea {
+	background: #191816;
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .editor-textarea::placeholder {
+	color: rgba(242, 238, 225, 0.4);
+}
+
+html[data-theme="dark"] .editor-textarea:focus {
+	background: #201f1c;
+}
+
+html[data-theme="dark"] .composer-plus {
+	background: var(--acid);
+	color: #111111;
+}
+
+html[data-theme="dark"] .composer-plus:hover {
+	background: var(--sun);
+}
+
+html[data-theme="dark"] .composer-plus--open {
+	background: var(--ink);
+	color: var(--paper);
+}
+
+html[data-theme="dark"] .composer-tools {
+	background: var(--surface-2);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .composer-tools__head {
+	background: var(--surface);
+	border-bottom-color: var(--ink);
+}
+
+html[data-theme="dark"] .selection-chip {
+	background: #1b1a17;
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .style-tab--active,
+html[data-theme="dark"] .style-tab--active:hover {
+	background: var(--ink);
+	color: var(--paper);
+}
+
+html[data-theme="dark"] .panel-desc {
+	color: #d8d1c4;
+}
+
+html[data-theme="dark"] .panel-tip {
+	color: #a9a295;
+}
+
+html[data-theme="dark"] .swatch:hover,
+html[data-theme="dark"] .swatch--active {
+	background: var(--surface-3);
+}
+
+html[data-theme="dark"] .color-picker,
+html[data-theme="dark"] .hex-input,
+html[data-theme="dark"] .font-option {
+	background: #1b1a17;
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .font-option__name {
+	color: var(--muted);
+}
+
+html[data-theme="dark"] .font-option--active,
+html[data-theme="dark"] .font-option--active:hover {
+	background: var(--acid);
+	color: #111111;
+}
+
+html[data-theme="dark"] .font-option--active .font-option__name {
+	color: rgba(17, 17, 17, 0.72);
+}
+
+html[data-theme="dark"] .font-preview-strip {
+	background: #171614;
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .font-preview-strip small {
+	color: var(--muted);
+}
+
+html[data-theme="dark"] .composer-tools .panel-message {
+	background: #143729;
+	color: #c2f5df;
+}
+
+html[data-theme="dark"] .composer-tools .panel-message[data-kind="warn"] {
+	background: #48211d;
+	color: #ffd8d0;
+}
+
+html[data-theme="dark"] .composer-tools .panel-message[data-kind="info"] {
+	background: #1b3347;
+	color: #d1e9ff;
+}
+
+html[data-theme="dark"] .paper-frame {
+	background-color: #23221f;
+	background-image:
+		linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+		linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+}
+
+html[data-theme="dark"] .editor-toast {
+	background: var(--surface-2);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .editor-toast[data-kind="success"] {
+	background: var(--acid);
+	color: #111111;
+}
+
+html[data-theme="dark"] .editor-toast[data-kind="error"] {
+	background: #48211d;
+	color: #ffd8d0;
+}
+
+html[data-theme="dark"] .editor-toast[data-kind="info"] {
+	background: #1b3347;
+	color: #d1e9ff;
+}
+
+/* Guide modal */
+html[data-theme="dark"] .guide-modal {
+	background: var(--surface);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .guide-item {
+	background: var(--surface-2);
+}
+
+html[data-theme="dark"] .guide-item__syntax {
+	background: var(--surface-3);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .guide-modal__foot {
+	border-top-color: rgba(242, 238, 225, 0.24);
+}
+
+/* Error / about pages */
+html[data-theme="dark"] .message-card {
+	background: var(--surface);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .message-card__code {
+	color: #111111;
+}
+
+html[data-theme="dark"] .about-page__lead {
+	color: var(--muted);
+}
+
+html[data-theme="dark"] .about-card {
+	background: var(--surface);
+	color: var(--ink);
+}
+
+html[data-theme="dark"] .about-card:nth-child(1) {
+	background: #2b3217;
+}
+
+html[data-theme="dark"] .about-card:nth-child(2) {
+	background: #3b2333;
+}
+
+html[data-theme="dark"] .about-card:nth-child(3) {
+	background: #1b3542;
+}
+
+html[data-theme="dark"] .about-card p {
+	color: #d4cdc0;
+}
+
+/* Footer */
+html[data-theme="dark"] .site-footer {
+	background: #0b0b0a;
+	color: #f2eee1;
+	border-top-color: var(--acid);
+}
+
+html[data-theme="dark"] .site-footer__logo span {
+	color: #111111;
+}
+
+html[data-theme="dark"] .site-footer__brand p {
+	color: rgba(242, 238, 225, 0.64);
+}
+
+html[data-theme="dark"] .site-footer__bottom {
+	border-top-color: rgba(242, 238, 225, 0.16);
+	color: rgba(242, 238, 225, 0.54);
 }
 
 /* =========================================================
@@ -4814,13 +5405,55 @@ kbd {
 }
 
 @media (max-width: 480px) {
+	.site-header__inner {
+		gap: 8px 8px;
+		padding-left: 12px;
+		padding-right: 12px;
+	}
+
+	.site-brand {
+		gap: 8px;
+	}
+
+	.site-brand__stamp {
+		width: 34px;
+		height: 34px;
+		font-size: 1.3rem;
+	}
+
 	.site-brand__name {
-		font-size: 0.82rem;
+		font-size: 0.86rem;
+		letter-spacing: 0.02em;
+	}
+
+	.site-brand__name small {
+		font-size: 0.5rem;
+		letter-spacing: 0.06em;
+	}
+
+	.site-header__actions {
+		gap: 6px;
+	}
+
+	.theme-switcher {
+		gap: 1px;
+		height: 32px;
+		padding: 0 2px 0 4px;
+		box-shadow: 1.5px 1.5px 0 var(--ink);
+	}
+
+	.theme-switcher__icon {
+		display: none;
+	}
+
+	.theme-select {
+		padding: 3px 0;
+		font-size: 0.67rem;
 	}
 
 	.site-header__actions .btn {
-		padding: 6px 10px;
-		font-size: 0.78rem;
+		padding: 6px 8px;
+		font-size: 0.74rem;
 	}
 
 	.hero__collage {

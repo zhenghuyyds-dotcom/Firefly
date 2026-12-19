@@ -13,7 +13,7 @@ if (!user) return Astro.redirect("/login?next=%2Fstudio");
 const entries = await listUserEntries(DB, user.id);
 ---
 
-<BaseLayout title="我的书桌" description="管理属于你自己的 Firefly 日记。" user={user} active="studio">
+<BaseLayout title="私密日记" description="管理属于你自己的私人日记。" user={user} active="studio">
 	<StudioDashboard
 		entries={entries.map((entry) => ({
 			public_id: entry.public_id,

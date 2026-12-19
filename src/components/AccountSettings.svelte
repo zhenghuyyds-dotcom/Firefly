@@ -210,7 +210,7 @@
 				保存修改 <span aria-hidden="true">→</span>
 			{/if}
 		</button>
-		<a class="btn btn--ghost btn--big" href="/studio">回到我的书桌</a>
+		<a class="btn btn--ghost btn--big" href="/studio">回到私密日记</a>
 	</div>
 
 	<p class="auth-form__foot">

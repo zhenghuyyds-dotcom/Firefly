@@ -743,7 +743,7 @@ onMount(() => {
 	<header class="editor-topbar">
 		<div class="editor-topbar__left">
 			<a class="btn btn--small btn--ghost" href="/studio" onclick={confirmLeave}>
-				<span aria-hidden="true">←</span> 我的书桌
+				<span aria-hidden="true">←</span> 私密日记
 			</a>
 			<div class="editor-topbar__title">
 				<span class="editor-topbar__kicker">{savedId ? "EDITING · 编辑日记" : "NEW ENTRY · 新日记"}</span>

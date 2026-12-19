@@ -36,7 +36,7 @@ const paperStyle = entry
 	: "";
 
 const html = entry ? renderMarkdown(entry.content, entry.style) : "";
-const authorName = entry?.author_name ?? "Firefly";
+const authorName = entry?.author_name ?? "匿名";
 const isOwner = Boolean(entry && user && entry.user_id === user.id);
 const diaryPath = entry ? `/diary/${entry.public_id}` : "/diary/";
 const loginHref = `/login?next=${encodeURIComponent(diaryPath)}`;
@@ -76,11 +76,11 @@ const styleCount = entry
 						isOwner ? (
 							<>
 								<a class="btn btn--small btn--primary" href={`/studio/edit/${entry.public_id}`}>✎ 编辑这一页</a>
-								<a class="btn btn--small btn--ghost" href="/studio">回到书桌</a>
+								<a class="btn btn--small btn--ghost" href="/studio">回到私密日记</a>
 							</>
 						) : (
 							<>
-								<a class="btn btn--small btn--ghost" href="/studio">我的书桌</a>
+								<a class="btn btn--small btn--ghost" href="/studio">私密日记</a>
 								<a class="btn btn--small btn--primary" href="/studio/new">写我的日记</a>
 							</>
 						)
@@ -112,7 +112,7 @@ const styleCount = entry
 						<hr class="diary-article__rule" />
 						<div class="prose" set:html={html} />
 						<footer class="diary-article__foot">
-							<span class="diary-article__stamp">FIREFLY DIARY · {formatDate(entry.published_at, "numeric")}</span>
+							<span class="diary-article__stamp">Happy Diary · {formatDate(entry.published_at, "numeric")}</span>
 							<span>— 这一页写到这里 —</span>
 						</footer>
 					</div>
@@ -124,7 +124,7 @@ const styleCount = entry
 					{styleCount > 0
 						? `这一页用了 ${styleCount} 处自定义样式：文字颜色、荧光标记和字体都来自编辑时的调色板。`
 						: "这一页保留了纸张本来的样子。"}
-					{isOwner ? "你可以在自己的书桌里继续编辑它。" : "注册账号后，也可以写下属于自己的日记。"}
+					{isOwner ? "你可以在自己的私密日记里继续编辑它。" : "注册账号后，也可以写下属于自己的日记。"}
 				</p>
 				<nav class="diary-page__nav" aria-label="相邻日记">
 					{newer && <a class="btn btn--small btn--ghost" href={`/diary/${newer.public_id}`}>← 更新的一页</a>}

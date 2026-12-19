@@ -18,7 +18,7 @@ const [user, entries, totalCount, setupRequired] = await Promise.all([
 
 <BaseLayout
 	title="日记本"
-	description="Firefly 的全部公开日记：来自每一个注册账号的日记，按时间倒序排列。"
+	description="Happy Diary 的全部公开日记：来自每一个注册账号的日记，按时间倒序排列。"
 	user={user}
 	active="diary"
 >
@@ -42,7 +42,7 @@ const [user, entries, totalCount, setupRequired] = await Promise.all([
 	<div class="archive-note">
 		<span><i class="archive-dot" aria-hidden="true"></i> 按时间倒序</span>
 		<span>共 {totalCount} 页公开日记</span>
-		{user && <span>· 私密日记只在自己的书桌里</span>}
+		{user && <span>· 未公开的日记只有自己可见</span>}
 	</div>
 
 	<section class="section section--tight" aria-label="公开日记列表">

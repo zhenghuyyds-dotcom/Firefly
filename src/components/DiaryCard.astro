@@ -10,7 +10,7 @@ interface Props {
 
 const { entry, index } = Astro.props;
 const dark = isDarkColor(entry.paper_color);
-const authorName = entry.author_name ?? "Firefly";
+const authorName = entry.author_name ?? "匿名";
 const paperStyle = [
 	`--paper:${entry.paper_color}`,
 	`--paper-ink:${dark ? "#fffdf5" : "#1b1b1b"}`,

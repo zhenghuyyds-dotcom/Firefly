@@ -156,7 +156,7 @@ async function handleSubmit(event: SubmitEvent) {
 
 	<button class="btn btn--primary btn--block btn--big" type="submit" disabled={submitting}>
 		{#if submitting}
-			正在布置书桌…
+			正在初始化日记本…
 		{:else}
 			完成初始化，开始写日记 <span aria-hidden="true">→</span>
 		{/if}

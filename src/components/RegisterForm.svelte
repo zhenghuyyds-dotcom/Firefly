@@ -125,13 +125,13 @@ async function handleSubmit(event: SubmitEvent) {
 
 	<button class="btn btn--primary btn--block btn--big" type="submit" disabled={submitting}>
 		{#if submitting}
-			正在布置你的书桌…
+			正在创建你的账号…
 		{:else}
 			创建账号，开始写日记 <span aria-hidden="true">→</span>
 		{/if}
 	</button>
 
 	<p class="auth-form__foot">
-		注册成功后会直接进入你的书桌。每人都有独立的日记本，公开的日记会出现在公共日记本里，私密日记只有自己可见。
+		注册成功后会直接进入你的私密日记。每人都有独立的日记本，公开的日记会出现在公共日记本里，私密日记只有自己可见。
 	</p>
 </form>

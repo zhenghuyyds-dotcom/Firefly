@@ -13,14 +13,14 @@ interface Props {
 
 const {
 	title,
-	description = "Firefly 日记本：每个人都可以注册账号写日记，用 Markdown 和调色板给文字与纸张换颜色。",
+	description = "Happy Diary：每个人都可以注册账号写日记，用 Markdown 和调色板给文字与纸张换颜色。",
 	user = null,
 	active = "",
 	bodyClass = "",
 } = Astro.props;
 
-const siteName = "Firefly 日记本";
-const fullTitle = title.includes("Firefly") ? title : `${title} · ${siteName}`;
+const siteName = "Happy Diary";
+const fullTitle = title.includes(siteName) ? title : `${title} · ${siteName}`;
 const site = Astro.site ?? new URL("https://20050621.xyz");
 const canonical = new URL(Astro.url.pathname, site).href;
 const year = new Date().getFullYear();
@@ -43,16 +43,33 @@ const year = new Date().getFullYear();
 		<meta name="twitter:card" content="summary" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="canonical" href={canonical} />
+		<script is:inline>
+			(() => {
+				const root = document.documentElement;
+				const valid = ["system", "dark", "light"];
+				let mode = "system";
+				try {
+					const saved = localStorage.getItem("diary-theme");
+					if (saved && valid.includes(saved)) mode = saved;
+				} catch {}
+				const dark =
+					mode === "dark" ||
+					(mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+				root.dataset.themeMode = mode;
+				root.dataset.theme = dark ? "dark" : "light";
+				root.style.colorScheme = dark ? "dark" : "light";
+			})();
+		</script>
 	</head>
 	<body class={bodyClass}>
 		<a class="skip-link" href="#main-content">跳到正文</a>
 
 		<header class="site-header">
 			<div class="site-header__inner">
-				<a class="site-brand" href="/" aria-label="Firefly 日记本首页">
-					<span class="site-brand__stamp" aria-hidden="true">F</span>
+				<a class="site-brand" href="/" aria-label="Happy Diary 首页">
+					<span class="site-brand__stamp" aria-hidden="true">H</span>
 					<span class="site-brand__name">
-						FIREFLY DIARY
+						Happy Diary
 						<small>20050621.XYZ · 每个人的日记本</small>
 					</span>
 				</a>
@@ -66,11 +83,20 @@ const year = new Date().getFullYear();
 						href={user ? "/studio" : "/login"}
 						aria-current={active === "studio" || active === "login" ? "page" : undefined}
 					>
-						{user ? "我的书桌" : "登录"}
+						{user ? "私密日记" : "登录"}
 					</a>
 				</nav>
 
 				<div class="site-header__actions">
+					<label class="theme-switcher" title="切换外观模式">
+						<span class="theme-switcher__icon" aria-hidden="true">◐</span>
+						<span class="visually-hidden">外观模式</span>
+						<select class="theme-select" data-theme-select aria-label="外观模式">
+							<option value="system">跟随系统</option>
+							<option value="light">浅色</option>
+							<option value="dark">深色</option>
+						</select>
+					</label>
 					{user ? (
 						<>
 							<a class="site-header__user" href="/studio/account" title="账号设置">
@@ -94,8 +120,8 @@ const year = new Date().getFullYear();
 			<div class="site-footer__inner">
 				<div class="site-footer__brand">
 					<div class="site-footer__logo">
-						<span aria-hidden="true">F</span>
-						Firefly Diary
+						<span aria-hidden="true">H</span>
+						Happy Diary
 					</div>
 					<p>一支笔，一张纸，一个只属于你的角落。把今天写下来，给句子挑一个喜欢的颜色。</p>
 				</div>
@@ -103,13 +129,59 @@ const year = new Date().getFullYear();
 					<a href="/">首页</a>
 					<a href="/diary/">日记本</a>
 					<a href="/about/">关于</a>
-					<a href={user ? "/studio" : "/login"}>{user ? "我的书桌" : "登录"}</a>
+					<a href={user ? "/studio" : "/login"}>{user ? "私密日记" : "登录"}</a>
 				</nav>
 			</div>
 			<div class="site-footer__bottom">
-				<span>© {year} Firefly · 20050621.xyz</span>
+				<span>© {year} Happy Diary · 20050621.xyz</span>
 				<span>WRITE IT DOWN. KEEP IT WEIRD.</span>
 			</div>
 		</footer>
+		<script is:inline>
+			(() => {
+				const root = document.documentElement;
+				const storageKey = "diary-theme";
+				const valid = ["system", "dark", "light"];
+				const media = window.matchMedia("(prefers-color-scheme: dark)");
+				const selects = Array.from(document.querySelectorAll("[data-theme-select]"));
+				const readMode = () => {
+					try {
+						const saved = localStorage.getItem(storageKey);
+						return saved && valid.includes(saved) ? saved : "system";
+					} catch {
+						return "system";
+					}
+				};
+				const apply = (mode) => {
+					const next = valid.includes(mode) ? mode : "system";
+					const dark = next === "dark" || (next === "system" && media.matches);
+					root.dataset.themeMode = next;
+					root.dataset.theme = dark ? "dark" : "light";
+					root.style.colorScheme = dark ? "dark" : "light";
+					const meta = document.querySelector('meta[name="theme-color"]');
+					if (meta) meta.setAttribute("content", dark ? "#141413" : "#dfff2e");
+					selects.forEach((select) => {
+						if (select.value !== next) select.value = next;
+					});
+				};
+				apply(readMode());
+				selects.forEach((select) => {
+					select.addEventListener("change", () => {
+						const next = valid.includes(select.value) ? select.value : "system";
+						try {
+							localStorage.setItem(storageKey, next);
+						} catch {}
+						apply(next);
+					});
+				});
+				const onSystemChange = () => {
+					if (readMode() === "system") apply("system");
+				};
+				media.addEventListener("change", onSystemChange);
+				window.addEventListener("storage", (event) => {
+					if (event.key === storageKey) apply(readMode());
+				});
+			})();
+		</script>
 	</body>
 </html>
