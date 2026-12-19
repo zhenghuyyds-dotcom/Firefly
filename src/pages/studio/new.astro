@@ -3,13 +3,26 @@ import DiaryEditor from "@/components/DiaryEditor.svelte";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+import { listUserFolders } from "@/lib/folders";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
 const user = await getSessionUser(DB, Astro.request);
 if (!user) return Astro.redirect("/login?next=%2Fstudio%2Fnew");
+const folders = await listUserFolders(DB, user.id);
+const requestedFolder = Astro.url.searchParams.get("folder");
+const requestedFolderId =
+	requestedFolder && /^\d+$/.test(requestedFolder) ? Number(requestedFolder) : null;
+const initialFolderId = folders.some((folder) => folder.id === requestedFolderId)
+	? requestedFolderId
+	: null;
 ---
 
 <BaseLayout title="写新日记" description="写一篇新的 Markdown 日记。" user={user} active="studio">
-	<DiaryEditor userName={user.username} client:load />
+	<DiaryEditor
+		userName={user.username}
+		folders={folders.map((folder) => ({ id: folder.id, name: folder.name }))}
+		{initialFolderId}
+		client:load
+	/>
 </BaseLayout>

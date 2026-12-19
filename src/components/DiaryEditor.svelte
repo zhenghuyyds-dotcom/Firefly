@@ -19,12 +19,14 @@ type EditorEntry = {
 	content_format?: "markdown" | "html";
 	diary_date?: string;
 	weather?: string;
+	folder_id?: number | null;
 	paper_color: string;
 	status: EditorStatus;
 	created_at: string;
 	updated_at: string;
 };
 type SaveMessage = { kind: "success" | "error" | "info"; text: string };
+type EditorFolder = { id: number; name: string };
 type PaletteKind = "none" | "ink" | "highlight" | "font";
 type BlockTag = "H1" | "H2" | "H3" | "P";
 type DropPosition = "before" | "after";
@@ -51,17 +53,34 @@ let {
 	entry = null,
 	userName = "写日记的人",
 	initialHtml = "",
-}: { entry?: EditorEntry | null; userName?: string; initialHtml?: string } = $props();
+	folders = [],
+	initialFolderId = null,
+}: {
+	entry?: EditorEntry | null;
+	userName?: string;
+	initialHtml?: string;
+	folders?: EditorFolder[];
+	initialFolderId?: number | null;
+} = $props();
 
 function makeSnapshot(
 	html: string,
 	title: string,
 	diaryDate: string,
 	weather: string,
+	folderValue: string,
 	paper: string,
 	status: EditorStatus,
 ): string {
-	return JSON.stringify({ title, diaryDate, weather, content: html, paperColor: paper, status });
+	return JSON.stringify({
+		title,
+		diaryDate,
+		weather,
+		folderValue,
+		content: html,
+		paperColor: paper,
+		status,
+	});
 }
 
 const initial = untrack(() => ({
@@ -69,6 +88,7 @@ const initial = untrack(() => ({
 	title: entry?.title ?? "",
 	diaryDate: entry?.diary_date ?? "",
 	weather: entry?.weather ?? "",
+	folderId: entry?.folder_id ?? initialFolderId ?? null,
 	paperColor: entry?.paper_color ?? "#fffdf5",
 	status: (entry?.status ?? "published") as EditorStatus,
 	html: initialHtml ?? "",
@@ -78,6 +98,7 @@ const initial = untrack(() => ({
 let title = $state(initial.title);
 let entryDate = $state(initial.diaryDate);
 let weather = $state(initial.weather);
+let folderValue = $state(initial.folderId !== null ? String(initial.folderId) : "");
 let paperColor = $state(initial.paperColor);
 let status = $state<EditorStatus>(initial.status);
 let savedId = $state<string | null>(initial.id);
@@ -90,6 +111,7 @@ let savedSnapshot = $state(
 		initial.title,
 		initial.diaryDate,
 		initial.weather,
+		folderValue,
 		initial.paperColor,
 		initial.status,
 	),
@@ -130,7 +152,7 @@ let savedRange: Range | null = null;
 let updateFrame: number | null = null;
 
 let currentSnapshot = $derived(
-	makeSnapshot(contentHtml, title, entryDate, weather, paperColor, status),
+	makeSnapshot(contentHtml, title, entryDate, weather, folderValue, paperColor, status),
 );
 let dirty = $derived(currentSnapshot !== savedSnapshot);
 let wordCount = $derived(countWords(plainText));
@@ -969,6 +991,7 @@ async function save(): Promise<void> {
 				content_format: "html",
 				diary_date: entryDate || "",
 				weather: weather.trim(),
+				folder_id: folderValue ? Number(folderValue) : null,
 				paper_color: paperColor,
 				status,
 				style: { textColors: [], highlights: [], fontStyles: [] },
@@ -987,6 +1010,8 @@ async function save(): Promise<void> {
 		title = saved.title;
 		entryDate = saved.diary_date ?? "";
 		weather = saved.weather ?? "";
+		folderValue =
+			saved.folder_id !== null && saved.folder_id !== undefined ? String(saved.folder_id) : "";
 		paperColor = saved.paper_color;
 		status = saved.status;
 		savedId = saved.public_id;
@@ -1002,6 +1027,7 @@ async function save(): Promise<void> {
 			saved.title,
 			entryDate,
 			weather,
+			folderValue,
 			saved.paper_color,
 			saved.status,
 		);
@@ -1061,7 +1087,15 @@ onMount(() => {
 		prepareEditorInputs(editorEl);
 		refreshFromEditor();
 		if (savedId) {
-			savedSnapshot = makeSnapshot(contentHtml, title, entryDate, weather, paperColor, status);
+			savedSnapshot = makeSnapshot(
+				contentHtml,
+				title,
+				entryDate,
+				weather,
+				folderValue,
+				paperColor,
+				status,
+			);
 		}
 	}
 	editorReady = true;
@@ -1145,6 +1179,24 @@ onMount(() => {
 					<span><strong>私密</strong><small>只有自己可见</small></span>
 				</button>
 			</div>
+			<label class="folder-picker" title="把这篇日记放进一个文件夹">
+				<span class="folder-picker__icon" aria-hidden="true">
+					<svg viewBox="0 0 20 16" width="16" height="13">
+						<path d="M1 2.5h6l1.6 2H19v9.5H1z"></path>
+					</svg>
+				</span>
+				<span class="folder-picker__label">文件夹</span>
+				<select
+					class="folder-picker__select"
+					aria-label="日记所属文件夹"
+					bind:value={folderValue}
+				>
+					<option value="">未分类</option>
+					{#each folders as folder (folder.id)}
+						<option value={String(folder.id)}>{folder.name}</option>
+					{/each}
+				</select>
+			</label>
 			<label class="paper-indicator" title="点击更换纸张颜色">
 				<span class="paper-indicator__chip" style={paperDotStyle}></span>
 				<span>当前纸张 <code>{paperColor.toUpperCase()}</code></span>

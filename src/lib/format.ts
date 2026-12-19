@@ -102,6 +102,23 @@ export function displayEntryTitle(title: unknown, fallback = ""): string {
 	return compact.length > 48 ? `${compact.slice(0, 48).trimEnd()}…` : compact;
 }
 
+export function normalizeSearchQuery(value: string): string {
+	return (value || "").replace(/＃/g, "#").trim();
+}
+
+export function splitSearchTerms(value: string): string[] {
+	const normalized = normalizeSearchQuery(value);
+	return normalized ? normalized.split(/\s+/).filter(Boolean) : [];
+}
+
+/** Search is literal and case-insensitive; multiple terms (including #tags) must all match. */
+export function matchesDiarySearch(searchText: string, query: string): boolean {
+	const terms = splitSearchTerms(query);
+	if (!terms.length) return true;
+	const haystack = (searchText || "").toLowerCase();
+	return terms.every((term) => haystack.includes(term.toLowerCase()));
+}
+
 export function monthLabel(iso: string): string {
 	const { year, month } = formatDateParts(iso);
 	return `${year} 年 ${Number(month)} 月`;
@@ -141,6 +158,24 @@ export function plainTextFromHtml(html: string): string {
 		.replace(/[ \t]+/g, " ")
 		.replace(/\s*\n\s*/g, "\n")
 		.replace(/\n{2,}/g, " ")
+		.trim();
+}
+
+/** Plain text for search: keep inline styling from splitting a #hashtag while separating blocks. */
+export function plainTextFromHtmlForSearch(html: string): string {
+	return html
+		.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+		.replace(/<br\s*\/?>/gi, "\n")
+		.replace(/<\/(p|div|h[1-6]|li|blockquote|tr|pre|table|ul|ol)>/gi, "\n")
+		.replace(/<[^>]+>/g, "")
+		.replace(/&nbsp;/gi, " ")
+		.replace(/&amp;/gi, "&")
+		.replace(/&lt;/gi, "<")
+		.replace(/&gt;/gi, ">")
+		.replace(/&quot;/gi, '"')
+		.replace(/&#39;/gi, "'")
+		.replace(/[ \t]+/g, " ")
+		.replace(/\s*\n\s*/g, "\n")
 		.trim();
 }
 

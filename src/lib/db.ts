@@ -41,6 +41,17 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS folders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_folders_user_name ON folders(user_id, lower(name));
+CREATE INDEX IF NOT EXISTS idx_folders_owner ON folders(user_id, created_at);
+
 CREATE TABLE IF NOT EXISTS entries (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
@@ -50,6 +61,7 @@ CREATE TABLE IF NOT EXISTS entries (
   content_format TEXT NOT NULL DEFAULT 'markdown',
   diary_date TEXT NOT NULL DEFAULT '',
   weather TEXT NOT NULL DEFAULT '',
+  folder_id INTEGER REFERENCES folders(id) ON DELETE SET NULL,
   excerpt TEXT NOT NULL DEFAULT '',
   word_count INTEGER NOT NULL DEFAULT 0,
   paper_color TEXT NOT NULL DEFAULT '#fffdf5',
@@ -161,6 +173,7 @@ async function ensureEntriesMetadata(db: D1Database): Promise<void> {
 	const additions: Array<[string, string]> = [
 		["diary_date", "TEXT NOT NULL DEFAULT ''"],
 		["weather", "TEXT NOT NULL DEFAULT ''"],
+		["folder_id", "INTEGER REFERENCES folders(id) ON DELETE SET NULL"],
 	];
 	for (const [name, definition] of additions) {
 		if (present.has(name)) continue;

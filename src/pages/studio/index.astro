@@ -4,13 +4,25 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { listUserEntries } from "@/lib/entries";
+import { listUserFolders } from "@/lib/folders";
+import { plainTextFromHtmlForSearch, plainTextFromMarkdown } from "@/lib/format";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
 const user = await getSessionUser(DB, Astro.request);
 if (!user) return Astro.redirect("/login?next=%2Fstudio");
 
-const entries = await listUserEntries(DB, user.id);
+const [entries, folders] = await Promise.all([
+	listUserEntries(DB, user.id),
+	listUserFolders(DB, user.id),
+]);
+function searchText(entry: (typeof entries)[number]): string {
+	const body =
+		entry.content_format === "html"
+			? plainTextFromHtmlForSearch(entry.content)
+			: plainTextFromMarkdown(entry.content);
+	return [entry.title, entry.diary_date, entry.weather, body].join("\n");
+}
 ---
 
 <BaseLayout title="私密日记" description="管理属于你自己的私人日记。" user={user} active="studio">
@@ -21,12 +33,15 @@ const entries = await listUserEntries(DB, user.id);
 			excerpt: entry.excerpt,
 			diary_date: entry.diary_date,
 			weather: entry.weather,
+			folder_id: entry.folder_id,
+			search_text: searchText(entry),
 			word_count: entry.word_count,
 			paper_color: entry.paper_color,
 			status: entry.status,
 			created_at: entry.created_at,
 			updated_at: entry.updated_at,
 		}))}
+		folders={folders.map((folder) => ({ id: folder.id, name: folder.name }))}
 		user={{ username: user.username }}
 		client:load
 	/>

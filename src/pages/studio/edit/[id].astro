@@ -5,6 +5,7 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { getOwnedEntry, isValidPublicId } from "@/lib/entries";
+import { listUserFolders } from "@/lib/folders";
 import { displayEntryTitle } from "@/lib/format";
 import { renderMarkdown, sanitizeRichHtml } from "@/lib/markdown";
 
@@ -17,6 +18,7 @@ if (!user) {
 }
 
 const entry = id && isValidPublicId(id) ? await getOwnedEntry(DB, id, user.id) : null;
+const folders = await listUserFolders(DB, user.id);
 if (!entry) {
 	Astro.response.status = 404;
 }
@@ -42,6 +44,7 @@ const initialHtml = entry
 				content_format: entry.content_format,
 				diary_date: entry.diary_date,
 				weather: entry.weather,
+				folder_id: entry.folder_id,
 				paper_color: entry.paper_color,
 				style: entry.style,
 				status: entry.status,
@@ -50,6 +53,7 @@ const initialHtml = entry
 			}}
 			initialHtml={initialHtml}
 			userName={user.username}
+			folders={folders.map((folder) => ({ id: folder.id, name: folder.name }))}
 			client:load
 		/>
 	</BaseLayout>

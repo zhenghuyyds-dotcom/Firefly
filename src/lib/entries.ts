@@ -8,6 +8,7 @@ import {
 	plainTextFromHtml,
 	plainTextFromMarkdown,
 } from "./format";
+import { getOwnedFolder, normalizeFolderId } from "./folders";
 import { AppError } from "./http";
 import { normalizePaperColor } from "./palette";
 import { SAMPLE_ENTRIES } from "./sample";
@@ -26,6 +27,7 @@ export type Entry = {
 	content_format: EntryContentFormat;
 	diary_date: string;
 	weather: string;
+	folder_id: number | null;
 	excerpt: string;
 	word_count: number;
 	paper_color: string;
@@ -46,6 +48,7 @@ type EntryRow = {
 	content_format?: string | null;
 	diary_date?: string | null;
 	weather?: string | null;
+	folder_id?: number | string | null;
 	excerpt: string;
 	word_count: number | string;
 	paper_color: string;
@@ -79,6 +82,7 @@ function rowToEntry(row: EntryRow): Entry {
 		content_format: row.content_format === "html" ? "html" : "markdown",
 		diary_date: typeof row.diary_date === "string" ? row.diary_date : "",
 		weather: typeof row.weather === "string" ? row.weather : "",
+		folder_id: row.folder_id === null || row.folder_id === undefined ? null : Number(row.folder_id),
 		excerpt: row.excerpt,
 		word_count: Number(row.word_count),
 		paper_color: normalizePaperColor(row.paper_color),
@@ -170,6 +174,7 @@ type EntryFields = {
 	content_format: EntryContentFormat;
 	diary_date: string;
 	weather: string;
+	folder_id: number | null;
 	paper_color: string;
 	status: EntryStatus;
 	style: CleanStyleRules;
@@ -211,6 +216,10 @@ export function validateEntryFields(input: Record<string, unknown>, fallback?: E
 	const weather = typeof rawWeather === "string" ? rawWeather.trim() : "";
 	if (weather.length > 40) throw new AppError(400, "天气最多 40 个字。");
 
+	const rawFolder =
+		input.folder_id === undefined && fallback ? fallback.folder_id : input.folder_id;
+	const folder_id = normalizeFolderId(rawFolder);
+
 	const rawStatus = input.status === undefined && fallback ? fallback.status : input.status;
 	let status: EntryStatus = "published";
 	if (rawStatus === "private" || rawStatus === "published") {
@@ -242,6 +251,7 @@ export function validateEntryFields(input: Record<string, unknown>, fallback?: E
 		content_format,
 		diary_date,
 		weather,
+		folder_id,
 		paper_color,
 		status,
 		style,
@@ -254,6 +264,9 @@ export async function createEntry(
 	input: Record<string, unknown>,
 ): Promise<Entry> {
 	const fields = validateEntryFields(input);
+	if (fields.folder_id !== null && !(await getOwnedFolder(db, userId, fields.folder_id))) {
+		throw new AppError(400, "文件夹不存在，可能已被删除。");
+	}
 	const now = new Date().toISOString();
 	const publicId = makePublicId();
 	const plainText =
@@ -266,8 +279,8 @@ export async function createEntry(
 	await db
 		.prepare(
 			`INSERT INTO entries
-       (user_id, public_id, title, content, content_format, diary_date, weather, excerpt, word_count, paper_color, style_json, status, created_at, updated_at, published_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (user_id, public_id, title, content, content_format, diary_date, weather, folder_id, excerpt, word_count, paper_color, style_json, status, created_at, updated_at, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		)
 		.bind(
 			userId,
@@ -277,6 +290,7 @@ export async function createEntry(
 			fields.content_format,
 			fields.diary_date,
 			fields.weather,
+			fields.folder_id,
 			excerpt,
 			wordCount,
 			fields.paper_color,
@@ -302,6 +316,9 @@ export async function updateEntry(
 	const existing = await getOwnedEntry(db, publicId, userId);
 	if (!existing) throw new AppError(404, "没有找到这篇日记。");
 	const fields = validateEntryFields(input, existing);
+	if (fields.folder_id !== null && !(await getOwnedFolder(db, userId, fields.folder_id))) {
+		throw new AppError(400, "文件夹不存在，可能已被删除。");
+	}
 	const now = new Date().toISOString();
 	const plainText =
 		fields.content_format === "html"
@@ -313,7 +330,7 @@ export async function updateEntry(
 	await db
 		.prepare(
 			`UPDATE entries
-       SET title = ?, content = ?, content_format = ?, diary_date = ?, weather = ?, excerpt = ?, word_count = ?, paper_color = ?, style_json = ?, status = ?, updated_at = ?
+       SET title = ?, content = ?, content_format = ?, diary_date = ?, weather = ?, folder_id = ?, excerpt = ?, word_count = ?, paper_color = ?, style_json = ?, status = ?, updated_at = ?
        WHERE public_id = ? AND user_id = ?`,
 		)
 		.bind(
@@ -322,6 +339,7 @@ export async function updateEntry(
 			fields.content_format,
 			fields.diary_date,
 			fields.weather,
+			fields.folder_id,
 			excerpt,
 			wordCount,
 			fields.paper_color,

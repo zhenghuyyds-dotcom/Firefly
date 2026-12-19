@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import { validateEntryFields } from "../src/lib/entries";
+import { normalizeFolderId, normalizeFolderName } from "../src/lib/folders";
 import {
   displayEntryTitle,
   formatDiaryDate,
+  matchesDiarySearch,
   normalizeDiaryDate,
+  normalizeSearchQuery,
+  plainTextFromHtmlForSearch,
+  splitSearchTerms,
 } from "../src/lib/format";
 import { renderMarkdown, sanitizeRichHtml } from "../src/lib/markdown";
 import { normalizeStyleRules } from "../src/lib/style-rules";
@@ -95,6 +100,27 @@ assert.match(formatDiaryDate("2026-12-19"), /^12 月 19 日 · 星期[一二三�
 assert.equal(displayEntryTitle(" 我的标题 ", "正文"), "我的标题");
 assert.equal(displayEntryTitle("", "  今天  写了一点东西 "), "今天 写了一点东西");
 assert.equal(displayEntryTitle("", ""), "无题");
+assert.equal(normalizeSearchQuery("  ＃游戏  "), "#游戏");
+assert.deepEqual(splitSearchTerms("#游戏   #日常"), ["#游戏", "#日常"]);
+assert.equal(matchesDiarySearch("今天玩了很多 #游戏 很开心", "#游戏"), true);
+assert.equal(matchesDiarySearch("今天只写了 #日常", "#游戏"), false);
+assert.equal(matchesDiarySearch("今天只写了 #日常", "  "), true);
+assert.equal(matchesDiarySearch("今天玩了很多 #游戏 和 #日常", "#游戏 #日常"), true);
+assert.equal(matchesDiarySearch("今天玩了很多 #游戏", "#游戏 #日常"), false);
+assert.equal(matchesDiarySearch("TAG #GameTime", "#gametime"), true);
+assert.equal(matchesDiarySearch("这里只有 #游戏机", "#游戏"), true);
+assert.equal(plainTextFromHtmlForSearch("<p>#<strong>游戏</strong> 和 #<em>日常</em></p>"), "#游戏 和 #日常");
+assert.equal(normalizeFolderName("  游戏  "), "游戏");
+assert.equal(normalizeFolderName(" 我   的   文件夹 "), "我 的 文件夹");
+assert.throws(() => normalizeFolderName("  "), /名称/);
+assert.throws(() => normalizeFolderName("未分类"), /保留/);
+assert.throws(() => normalizeFolderName("一二三四五六七八九十一二三四五六七八九十一二三四五"), /最多/);
+assert.equal(normalizeFolderId(null), null);
+assert.equal(normalizeFolderId(""), null);
+assert.equal(normalizeFolderId("12"), 12);
+assert.equal(normalizeFolderId(3), 3);
+assert.throws(() => normalizeFolderId("abc"), /文件夹/);
+assert.throws(() => normalizeFolderId(0), /文件夹/);
 
 const noteOnly = validateEntryFields({
   title: "",
@@ -106,6 +132,7 @@ const noteOnly = validateEntryFields({
 assert.equal(noteOnly.title, "");
 assert.equal(noteOnly.diary_date, "");
 assert.equal(noteOnly.weather, "");
+assert.equal(noteOnly.folder_id, null);
 
 const noMetadata = validateEntryFields({ content: "不传标题日期天气" });
 assert.equal(noMetadata.title, "");
@@ -121,6 +148,9 @@ const withMetadata = validateEntryFields({
 assert.equal(withMetadata.title, "周末散步");
 assert.equal(withMetadata.diary_date, "2026-12-19");
 assert.equal(withMetadata.weather, "晴");
+assert.equal(validateEntryFields({ content: "x", folder_id: 3 }).folder_id, 3);
+assert.equal(validateEntryFields({ content: "x", folder_id: "" }).folder_id, null);
+assert.throws(() => validateEntryFields({ content: "x", folder_id: "坏" }), /文件夹/);
 
 assert.throws(() => validateEntryFields({ content: "x", diary_date: "2026-02-30" }), /日期/);
 assert.throws(() => validateEntryFields({ content: "x", weather: "晴".repeat(41) }), /天气/);
