@@ -416,6 +416,55 @@ kbd {
 	margin-left: auto;
 }
 
+.locale-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 36px;
+	flex: none;
+	padding: 0 10px 0 6px;
+	background: #fffdf5;
+	border: 2px solid var(--ink);
+	border-radius: 999px;
+	box-shadow: 2px 2px 0 var(--ink);
+	color: var(--ink);
+	color-scheme: light;
+	font-family: var(--font-sans);
+	font-size: 0.74rem;
+	font-weight: 800;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 0.14s ease,
+		box-shadow 0.14s ease,
+		transform 0.14s ease;
+}
+
+.locale-toggle:hover {
+	background: #ffd6e7;
+	box-shadow: 3px 3px 0 var(--ink);
+	transform: translate(-1px, -1px);
+}
+
+.locale-toggle:focus-visible {
+	outline: 3px solid var(--violet);
+	outline-offset: 2px;
+}
+
+.locale-toggle__icon {
+	display: grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	background: var(--ink);
+	color: var(--acid);
+	font-size: 0.66rem;
+	font-weight: 900;
+	line-height: 1;
+}
+
 .theme-switcher {
 	display: inline-flex;
 	align-items: center;
@@ -5952,7 +6001,7 @@ html[data-theme="dark"] .site-footer__bottom {
 	}
 
 	.desk-item__index::after {
-		content: "日记";
+		content: attr(data-entry-label);
 		font-family: var(--font-mono);
 		font-size: 0.6rem;
 		font-weight: 700;
@@ -6126,6 +6175,17 @@ html[data-theme="dark"] .site-footer__bottom {
 		height: 32px;
 		padding: 0 2px 0 4px;
 		box-shadow: 1.5px 1.5px 0 var(--ink);
+	}
+
+	.locale-toggle {
+		height: 32px;
+		padding: 0 8px;
+		font-size: 0.67rem;
+		box-shadow: 1.5px 1.5px 0 var(--ink);
+	}
+
+	.locale-toggle__icon {
+		display: none;
 	}
 
 	.theme-switcher__icon {

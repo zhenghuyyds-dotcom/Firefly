@@ -4,10 +4,13 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser, isSetupRequired } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { safeNextPath } from "@/lib/http";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 const next = safeNextPath(Astro.url.searchParams.get("next"), "/studio");
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
+const locale = getLocaleFromRequest(Astro.request);
+const t = getDictionary(locale);
 
 const [user, setupRequired] = await Promise.all([
 	getSessionUser(DB, Astro.request),
@@ -23,32 +26,21 @@ if (user) {
 const loginHref = next !== "/studio" ? `/login?next=${encodeURIComponent(next)}` : "/login";
 ---
 
-<BaseLayout
-	title="注册账号"
-	description="创建一个自己的日记账号，开始写日记。"
-	user={null}
-	active="login"
->
+<BaseLayout title={t.register.metaTitle} description={t.register.description} user={null} active="login">
 	<div class="auth-page">
 		<aside class="auth-aside" aria-labelledby="register-aside-title">
-			<span class="eyebrow"><span class="eyebrow__dot"></span> 创建账号 · 写下今天</span>
-			<h1 class="auth-aside__title" id="register-aside-title">写下今天，<br /><em>从你的账号开始</em></h1>
-			<p class="auth-aside__lead">
-				每个人都可以在这里有一个自己的日记本。注册一个账号，就能直接进入私密日记，写下第一篇日记，给你的文字挑颜色、换字体、换一张喜欢的纸。
-			</p>
+			<span class="eyebrow"><span class="eyebrow__dot"></span> {t.register.eyebrow}</span>
+			<h1 class="auth-aside__title" id="register-aside-title">
+				{t.register.titleA}<br /><em>{t.register.titleEm}</em>
+			</h1>
+			<p class="auth-aside__lead">{t.register.lead}</p>
 			<ul class="auth-points">
-				<li>
-					<span class="auth-points__num" aria-hidden="true">01</span>
-					<span><strong>注册完就能写。</strong> 不需要邀请码，账号和密码只属于你自己。</span>
-				</li>
-				<li>
-					<span class="auth-points__num" aria-hidden="true">02</span>
-					<span><strong>每个人都有自己的私密日记。</strong> 你只能编辑自己的日记，别人不能改动你的内容。</span>
-				</li>
-				<li>
-					<span class="auth-points__num" aria-hidden="true">03</span>
-					<span><strong>公开或私密，由你决定。</strong> 公开的日记会出现在公共日记本里，也可以只留给自己。</span>
-				</li>
+				{t.register.points.map((point, index) => (
+					<li>
+						<span class="auth-points__num" aria-hidden="true">0{index + 1}</span>
+						<span><strong>{point.strong}</strong>{point.text}</span>
+					</li>
+				))}
 			</ul>
 
 			<div class="auth-aside__doodle" aria-hidden="true">
@@ -56,20 +48,22 @@ const loginHref = next !== "/studio" ? `/login?next=${encodeURIComponent(next)}`
 				<span class="shape shape--plus">+</span>
 				<span class="shape shape--square"></span>
 				<span class="shape shape--eye"></span>
-				<span class="doodle-text">新的一页<br />新的日记</span>
+				<span class="doodle-text">{t.register.doodle[0]}<br />{t.register.doodle[1]}</span>
 			</div>
 		</aside>
 
 		<section class="auth-card" aria-labelledby="register-card-title">
 			<div class="auth-card__head">
 				<div>
-					<span class="eyebrow"><span class="eyebrow__dot"></span> 注册</span>
-					<h2 id="register-card-title">创建你的账号</h2>
+					<span class="eyebrow"><span class="eyebrow__dot"></span> {t.register.cardEyebrow}</span>
+					<h2 id="register-card-title">{t.register.cardTitle}</h2>
 				</div>
-				<span class="auth-card__badge">你的日记本</span>
+				<span class="auth-card__badge">{t.register.badge}</span>
 			</div>
-			<RegisterForm next={next} client:load />
-			<p class="auth-switch">已经有账号了？ <a href={loginHref}>直接登录 <span aria-hidden="true">→</span></a></p>
+			<RegisterForm next={next} {locale} client:load />
+			<p class="auth-switch">
+				{t.register.switchText} <a href={loginHref}>{t.register.switchLink} <span aria-hidden="true">→</span></a>
+			</p>
 		</section>
 	</div>
 </BaseLayout>

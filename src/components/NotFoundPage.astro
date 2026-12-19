@@ -1,29 +1,31 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getDictionary, getLocaleFromRequest, type Locale } from "@/lib/i18n";
 
 interface Props {
 	user?: { username: string } | null;
 	title?: string;
 	message?: string;
+	locale?: Locale;
 }
 
-const {
-	user = null,
-	title = "这一页走丢了",
-	message = "可能是链接写错了，或者这一页已经被撕下来收进了抽屉里。",
-} = Astro.props;
+const { user = null, title, message, locale: propLocale } = Astro.props;
+const locale = propLocale ?? getLocaleFromRequest(Astro.request);
+const t = getDictionary(locale);
+const resolvedTitle = title ?? t.notFound.title;
+const resolvedMessage = message ?? t.notFound.message;
 ---
 
-<BaseLayout title={title} user={user}>
+<BaseLayout title={resolvedTitle} user={user}>
 	<section class="section" style="max-width:900px;">
 		<div class="empty-state">
-			<div class="empty-state__face" aria-hidden="true">404 :(</div>
-			<h3>{title}</h3>
-			<p>{message}</p>
+			<div class="empty-state__face" aria-hidden="true">{t.notFound.face}</div>
+			<h3>{resolvedTitle}</h3>
+			<p>{resolvedMessage}</p>
 			<div style="display:flex;justify-content:center;flex-wrap:wrap;gap:12px;">
-				<a class="btn btn--primary" href="/">回到首页 <span aria-hidden="true">→</span></a>
-				<a class="btn btn--ghost" href="/diary/">翻开日记本</a>
-				{user && <a class="btn btn--ghost" href="/studio">回到私密日记</a>}
+				<a class="btn btn--primary" href="/">{t.notFound.home} <span aria-hidden="true">→</span></a>
+				<a class="btn btn--ghost" href="/diary/">{t.notFound.openDiary}</a>
+				{user && <a class="btn btn--ghost" href="/studio">{t.notFound.backPrivate}</a>}
 			</div>
 		</div>
 	</section>

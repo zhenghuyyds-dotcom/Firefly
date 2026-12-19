@@ -3,40 +3,37 @@ import AccountSettings from "@/components/AccountSettings.svelte";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
 const user = await getSessionUser(DB, Astro.request);
 if (!user) return Astro.redirect("/login?next=%2Fstudio%2Faccount");
+const locale = getLocaleFromRequest(Astro.request);
+const t = getDictionary(locale);
 const updated = Astro.url.searchParams.get("updated") === "1";
 ---
 
-<BaseLayout
-	title="账号设置"
-	description="修改你的日记账号与密码。"
-	user={user}
-	active="studio"
->
+<BaseLayout title={t.accountPage.metaTitle} description={t.accountPage.description} user={user} active="studio">
 	<div class="auth-page account-page">
 		<aside class="auth-aside" aria-labelledby="account-aside-title">
-			<span class="eyebrow"><span class="eyebrow__dot"></span> 账号设置</span>
-			<h1 class="auth-aside__title" id="account-aside-title">把钥匙换成<br /><em>你习惯的那一把</em></h1>
-			<p class="auth-aside__lead">
-				想换一个更好记的账号名，或者把现在的密码换成新的，都在右边完成；
-				你写下的日记内容不会受影响。
-			</p>
+			<span class="eyebrow"><span class="eyebrow__dot"></span> {t.accountPage.eyebrow}</span>
+			<h1 class="auth-aside__title" id="account-aside-title">
+				{t.accountPage.titleA}<br /><em>{t.accountPage.titleEm}</em>
+			</h1>
+			<p class="auth-aside__lead">{t.accountPage.lead}</p>
 			<ul class="auth-points">
 				<li>
 					<span class="auth-points__num" aria-hidden="true">01</span>
-					<span><strong>当前账号：{user.username}</strong> 这是你此刻登录、写日记用的身份。</span>
+					<span><strong>{t.accountPage.point1Before}{user.username}</strong>{t.accountPage.point1After}</span>
 				</li>
 				<li>
 					<span class="auth-points__num" aria-hidden="true">02</span>
-					<span><strong>只需改想改的那一项。</strong> 改账号时新密码可以留空；不改密码就不会动它。</span>
+					<span><strong>{t.accountPage.point2Strong}</strong>{t.accountPage.point2Text}</span>
 				</li>
 				<li>
 					<span class="auth-points__num" aria-hidden="true">03</span>
-					<span><strong>保存后旧登录会失效。</strong> 其他设备需要重新登录，这台设备会自动保持登录。</span>
+					<span><strong>{t.accountPage.point3Strong}</strong>{t.accountPage.point3Text}</span>
 				</li>
 			</ul>
 
@@ -45,19 +42,19 @@ const updated = Astro.url.searchParams.get("updated") === "1";
 				<span class="shape shape--plus">+</span>
 				<span class="shape shape--square"></span>
 				<span class="shape shape--eye"></span>
-				<span class="doodle-text">换一把钥匙<br />同一本日记</span>
+				<span class="doodle-text">{t.accountPage.doodle[0]}<br />{t.accountPage.doodle[1]}</span>
 			</div>
 		</aside>
 
 		<section class="auth-card account-card" aria-labelledby="account-card-title">
 			<div class="auth-card__head">
 				<div>
-					<span class="eyebrow"><span class="eyebrow__dot"></span> 账号设置</span>
-					<h2 id="account-card-title">修改账号与密码</h2>
+					<span class="eyebrow"><span class="eyebrow__dot"></span> {t.accountPage.cardEyebrow}</span>
+					<h2 id="account-card-title">{t.accountPage.cardTitle}</h2>
 				</div>
-				<span class="auth-card__badge">只属于你</span>
+				<span class="auth-card__badge">{t.accountPage.badge}</span>
 			</div>
-			<AccountSettings username={user.username} justUpdated={updated} client:load />
+			<AccountSettings username={user.username} justUpdated={updated} {locale} client:load />
 		</section>
 	</div>
 </BaseLayout>

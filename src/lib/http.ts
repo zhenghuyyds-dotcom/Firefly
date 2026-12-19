@@ -1,4 +1,8 @@
+import { getLocaleFromRequest, translateApiError } from "./i18n";
+
 export const MAX_JSON_BODY_BYTES = 400_000;
+const GENERIC_ERROR_MESSAGE = "服务器开了个小差，请稍后再试。";
+const KNOWN_INTERNAL_ERRORS = new Set(["用户表升级尚未完成，请稍后再试。"]);
 
 export class AppError extends Error {
 	status: number;
@@ -22,12 +26,17 @@ export function jsonResponse(
 	return new Response(JSON.stringify(data), { status, headers });
 }
 
-export function errorResponse(error: unknown): Response {
+export function errorResponse(error: unknown, request?: Request): Response {
+	const locale = request ? getLocaleFromRequest(request) : "zh";
 	if (error instanceof AppError) {
-		return jsonResponse({ ok: false, error: error.message }, error.status);
+		return jsonResponse({ ok: false, error: translateApiError(error.message, locale) }, error.status);
 	}
 	console.error("Unhandled API error:", error);
-	return jsonResponse({ ok: false, error: "服务器开了个小差，请稍后再试。" }, 500);
+	const knownMessage =
+		error instanceof Error && KNOWN_INTERNAL_ERRORS.has(error.message)
+			? error.message
+			: GENERIC_ERROR_MESSAGE;
+	return jsonResponse({ ok: false, error: translateApiError(knownMessage, locale) }, 500);
 }
 
 export async function readJsonBody(request: Request): Promise<Record<string, unknown>> {

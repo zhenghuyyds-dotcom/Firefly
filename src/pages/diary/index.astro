@@ -4,9 +4,12 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser, isSetupRequired } from "@/lib/auth";
 import { countPublicEntries, listPublicEntries } from "@/lib/entries";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
+const locale = getLocaleFromRequest(Astro.request);
+const t = getDictionary(locale);
 
 const [user, entries, totalCount, setupRequired] = await Promise.all([
 	getSessionUser(DB, Astro.request),
@@ -16,49 +19,41 @@ const [user, entries, totalCount, setupRequired] = await Promise.all([
 ]);
 ---
 
-<BaseLayout
-	title="日记本"
-	description="Happy Diary 的全部公开日记：来自每一个注册账号的日记，按时间倒序排列。"
-	user={user}
-	active="diary"
->
+<BaseLayout title={t.diaryList.metaTitle} description={t.diaryList.description} user={user} active="diary">
 	<section class="page-hero">
 		<div class="page-hero__row">
 			<div>
-				<span class="eyebrow"><span class="eyebrow__dot"></span> 公开日记本 · 全部日记</span>
-				<h1>把日子 <em>一页页</em> 收好</h1>
-				<p class="page-hero__lead">
-					这里按时间倒序放着所有人公开的日记。每张卡片都是一页纸，点开就能读到那天的原文、作者，以及当时为句子挑的颜色。
-				</p>
+				<span class="eyebrow"><span class="eyebrow__dot"></span> {t.diaryList.eyebrow}</span>
+				<h1>
+					{t.diaryList.titleBeforeEm}<em>{t.diaryList.titleEm}</em>{t.diaryList.titleAfterEm}
+				</h1>
+				<p class="page-hero__lead">{t.diaryList.lead}</p>
 			</div>
 		</div>
 		<div class="page-hero__line"></div>
 	</section>
 
 	<div class="archive-note">
-		<span><i class="archive-dot" aria-hidden="true"></i> 按时间倒序</span>
-		<span>共 {totalCount} 页公开日记</span>
-		{user && <span>· 未公开的日记只有自己可见</span>}
+		<span><i class="archive-dot" aria-hidden="true"></i> {t.diaryList.newestFirst}</span>
+		<span>{t.diaryList.totalPrefix}{totalCount}{t.diaryList.totalSuffix}</span>
+		{user && <span>· {t.diaryList.privateNote}</span>}
 	</div>
 
-	<section class="section section--tight" aria-label="公开日记列表">
+	<section class="section section--tight" aria-label={t.diaryList.listAria}>
 		{entries.length > 0 ? (
 			<div class="diary-grid">
 				{entries.map((entry) => (
-					<DiaryCard entry={entry} />
+					<DiaryCard entry={entry} locale={locale} />
 				))}
 			</div>
 		) : (
 			<div class="empty-state">
 				<div class="empty-state__face" aria-hidden="true">:)</div>
-				<h3>日记本还是空白的</h3>
-				<p>
-					{setupRequired
-						? "先布置好站长账号，再写下第一天的故事。"
-						: "公开的日记会出现在这里。注册自己的账号，去写下第一篇吧。"}
-				</p>
+				<h3>{t.diaryList.emptyTitle}</h3>
+				<p>{setupRequired ? t.diaryList.emptyTextSetup : t.diaryList.emptyTextGuest}</p>
 				<a class="btn btn--primary" href={user ? "/studio/new" : setupRequired ? "/setup" : "/register"}>
-					{user ? "写一篇新日记" : setupRequired ? "去初始化日记本" : "注册写日记"} <span aria-hidden="true">→</span>
+					{user ? t.diaryList.newEntry : setupRequired ? t.writeLabels.setupCta : t.diaryList.register}
+					<span aria-hidden="true">→</span>
 				</a>
 			</div>
 		)}

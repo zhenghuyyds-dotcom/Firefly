@@ -22,7 +22,7 @@ const renameHandler: APIRoute = async ({ request, url, params }) => {
 		const folder = await renameFolder(DB, user.id, id, body.name);
 		return jsonResponse({ ok: true, folder });
 	} catch (error) {
-		return errorResponse(error);
+		return errorResponse(error, request);
 	}
 };
 
@@ -41,6 +41,6 @@ export const DELETE: APIRoute = async ({ request, url, params }) => {
 		if (!deleted) throw new AppError(404, "没有找到这个文件夹，可能已被删除。");
 		return jsonResponse({ ok: true });
 	} catch (error) {
-		return errorResponse(error);
+		return errorResponse(error, request);
 	}
 };

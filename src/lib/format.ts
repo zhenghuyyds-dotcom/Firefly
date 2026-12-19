@@ -1,10 +1,12 @@
+import type { Locale } from "./i18n";
+
 const TIME_ZONE = "Asia/Shanghai";
 
 export function pad2(value: number): string {
 	return String(value).padStart(2, "0");
 }
 
-export function formatDateParts(iso: string): {
+export function formatDateParts(iso: string, locale: Locale = "zh"): {
 	year: string;
 	month: string;
 	day: string;
@@ -16,7 +18,7 @@ export function formatDateParts(iso: string): {
 	if (Number.isNaN(date.getTime())) {
 		return { year: "—", month: "—", day: "—", weekday: "", hour: "—", minute: "—" };
 	}
-	const parts = new Intl.DateTimeFormat("zh-CN", {
+	const parts = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "zh-CN", {
 		timeZone: TIME_ZONE,
 		year: "numeric",
 		month: "2-digit",
@@ -38,20 +40,31 @@ export function formatDateParts(iso: string): {
 	};
 }
 
-export function formatDate(iso: string, style: "long" | "short" | "numeric" = "long"): string {
-	const { month, day } = formatDateParts(iso);
+function monthShort(iso: string): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return "—";
+	return new Intl.DateTimeFormat("en-US", { timeZone: TIME_ZONE, month: "short" }).format(date);
+}
+
+export function formatDate(
+	iso: string,
+	style: "long" | "short" | "numeric" = "long",
+	locale: Locale = "zh",
+): string {
+	const { month, day } = formatDateParts(iso, locale);
 	if (style === "numeric") return `${month}.${day}`;
+	if (locale === "en") return `${monthShort(iso)} ${Number(day)}`;
 	if (style === "short") return `${Number(month)} 月 ${Number(day)} 日`;
 	return `${Number(month)} 月 ${Number(day)} 日`;
 }
 
-export function formatTime(iso: string): string {
-	const { hour, minute } = formatDateParts(iso);
+export function formatTime(iso: string, locale: Locale = "zh"): string {
+	const { hour, minute } = formatDateParts(iso, locale);
 	return `${hour}:${minute}`;
 }
 
-export function formatDateTime(iso: string): string {
-	return `${formatDate(iso, "long")} ${formatTime(iso)}`;
+export function formatDateTime(iso: string, locale: Locale = "zh"): string {
+	return `${formatDate(iso, "long", locale)} ${formatTime(iso, locale)}`;
 }
 
 /** Validate the optional diary date stored as YYYY-MM-DD. Empty means "not filled". */
@@ -80,25 +93,29 @@ export function normalizeDiaryDate(value: unknown): string | null {
 }
 
 /** Show the user-chosen diary date without the year decoration. */
-export function formatDiaryDate(value: string): string {
+export function formatDiaryDate(value: string, locale: Locale = "zh"): string {
 	const normalized = normalizeDiaryDate(value);
 	if (!normalized) return typeof value === "string" ? value.trim() : "";
 	const [year, month, day] = normalized.split("-").map(Number);
 	const date = new Date(0);
 	date.setUTCHours(0, 0, 0, 0);
 	date.setUTCFullYear(year, month - 1, day);
-	const weekday = new Intl.DateTimeFormat("zh-CN", {
+	const weekday = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "zh-CN", {
 		timeZone: "UTC",
 		weekday: "long",
 	}).format(date);
+	if (locale === "en") {
+		const monthName = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short" }).format(date);
+		return `${monthName} ${day} · ${weekday}`;
+	}
 	return `${month} 月 ${day} 日 · ${weekday}`;
 }
 
-export function displayEntryTitle(title: unknown, fallback = ""): string {
+export function displayEntryTitle(title: unknown, fallback = "", locale: Locale = "zh"): string {
 	const explicit = typeof title === "string" ? title.trim() : "";
 	if (explicit) return explicit;
 	const compact = (fallback || "").replace(/\s+/g, " ").trim();
-	if (!compact) return "无题";
+	if (!compact) return locale === "en" ? "Untitled" : "无题";
 	return compact.length > 48 ? `${compact.slice(0, 48).trimEnd()}…` : compact;
 }
 
@@ -119,13 +136,14 @@ export function matchesDiarySearch(searchText: string, query: string): boolean {
 	return terms.every((term) => haystack.includes(term.toLowerCase()));
 }
 
-export function monthLabel(iso: string): string {
-	const { year, month } = formatDateParts(iso);
+export function monthLabel(iso: string, locale: Locale = "zh"): string {
+	const { year, month } = formatDateParts(iso, locale);
+	if (locale === "en") return `${monthShort(iso)} ${year}`;
 	return `${year} 年 ${Number(month)} 月`;
 }
 
-export function yearLabel(iso: string): string {
-	return formatDateParts(iso).year;
+export function yearLabel(iso: string, locale: Locale = "zh"): string {
+	return formatDateParts(iso, locale).year;
 }
 
 export function plainTextFromMarkdown(markdown: string): string {

@@ -10,11 +10,14 @@ import {
 	formatDateTime,
 	formatDiaryDate,
 } from "@/lib/format";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 import { renderMarkdown, sanitizeRichHtml } from "@/lib/markdown";
 import { isDarkColor } from "@/lib/palette";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
+const locale = getLocaleFromRequest(Astro.request);
+const t = getDictionary(locale);
 
 const [user, entry, allEntries] = await Promise.all([
 	getSessionUser(DB, Astro.request),
@@ -57,9 +60,11 @@ const leadH1Text = leadH1Match
 			.replace(/&gt;/gi, ">")
 			.trim()
 	: "";
-const displayTitle = entry ? displayEntryTitle(entry.title, entry.excerpt) : "无题";
+const displayTitle = entry
+	? displayEntryTitle(entry.title, entry.excerpt, locale)
+	: t.diaryDetail.metaTitleFallback;
 const hideArticleTitle = Boolean(entry && leadH1Text && leadH1Text === displayTitle.trim());
-const authorName = entry?.author_name ?? "匿名";
+const authorName = entry?.author_name ?? t.common.anonymous;
 const isOwner = Boolean(entry && user && entry.user_id === user.id);
 const diaryPath = entry ? `/diary/${entry.public_id}` : "/diary/";
 const loginHref = `/login?next=${encodeURIComponent(diaryPath)}`;
@@ -70,12 +75,26 @@ const older = entryIndex >= 0 && entryIndex < allEntries.length - 1 ? allEntries
 const styleCount = entry
 	? entry.style.textColors.length + entry.style.highlights.length + entry.style.fontStyles.length
 	: 0;
+const wordUnit = entry
+	? entry.word_count === 1
+		? t.common.wordSingular
+		: t.common.wordPlural
+	: "";
+const hint = entry
+	? styleCount > 0
+		? t.diaryDetail.styledHint.replace("{count}", String(styleCount))
+		: entry.content_format === "html"
+			? t.diaryDetail.richHint
+			: t.diaryDetail.plainHint
+	: "";
 ---
 
 {entry ? (
 	<BaseLayout
 		title={displayTitle}
-		description={entry.excerpt || `${authorName} 的日记：${displayTitle}`}
+		description={entry.excerpt || t.diaryDetail.fallbackDescription
+			.replace("{author}", authorName)
+			.replace("{title}", displayTitle)}
 		user={user}
 		active="diary"
 	>
@@ -89,27 +108,27 @@ const styleCount = entry
 
 			<div class="diary-page__top">
 				<div class="diary-page__top-meta">
-					<a class="btn btn--small btn--ghost" href="/diary/">← 全部日记</a>
+					<a class="btn btn--small btn--ghost" href="/diary/">← {t.diaryDetail.backAll}</a>
 					<span>·</span>
-					<span>{formatDate(entry.published_at, "long")}</span>
+					<span>{formatDate(entry.published_at, "long", locale)}</span>
 				</div>
 				<div class="diary-page__top-actions">
 					{user ? (
 						isOwner ? (
 							<>
-								<a class="btn btn--small btn--primary" href={`/studio/edit/${entry.public_id}`}>✎ 编辑这一页</a>
-								<a class="btn btn--small btn--ghost" href="/studio">回到私密日记</a>
+								<a class="btn btn--small btn--primary" href={`/studio/edit/${entry.public_id}`}>{t.diaryDetail.editPage}</a>
+								<a class="btn btn--small btn--ghost" href="/studio">{t.diaryDetail.backPrivate}</a>
 							</>
 						) : (
 							<>
-								<a class="btn btn--small btn--ghost" href="/studio">私密日记</a>
-								<a class="btn btn--small btn--primary" href="/studio/new">写我的日记</a>
+								<a class="btn btn--small btn--ghost" href="/studio">{t.diaryDetail.privateDiary}</a>
+								<a class="btn btn--small btn--primary" href="/studio/new">{t.diaryDetail.writeMyDiary}</a>
 							</>
 						)
 					) : (
 						<>
-							<a class="btn btn--small btn--ghost" href={loginHref}>登录我的账号</a>
-							<a class="btn btn--small btn--primary" href={registerHref}>注册写日记</a>
+							<a class="btn btn--small btn--ghost" href={loginHref}>{t.diaryDetail.loginAccount}</a>
+							<a class="btn btn--small btn--primary" href={registerHref}>{t.diaryDetail.registerWrite}</a>
 						</>
 					)}
 				</div>
@@ -120,32 +139,34 @@ const styleCount = entry
 					<div class="diary-article">
 						<header class="diary-article__head">
 							<div class="diary-article__meta">
-								<span class="meta-badge">公开日记</span>
-								<span>作者 · {authorName}</span>
-								<span>{entry.word_count} 字</span>
-								<span>纸张 {entry.paper_color.toUpperCase()}</span>
+								<span class="meta-badge">{t.diaryDetail.metaBadge}</span>
+								<span>{t.diaryDetail.author} · {authorName}</span>
+								<span>{entry.word_count} {wordUnit}</span>
+								<span>{t.diaryDetail.paper} {entry.paper_color.toUpperCase()}</span>
 							</div>
 							{!hideArticleTitle && <h1 class="diary-article__title">{displayTitle}</h1>}
 							<div class="diary-article__dates">
 								{entry.diary_date && (
 									<span class="diary-article__chip diary-article__chip--date">
-										{formatDiaryDate(entry.diary_date)}
+										{formatDiaryDate(entry.diary_date, locale)}
 									</span>
 								)}
 								{entry.weather && (
 									<span class="diary-article__chip diary-article__chip--weather">
-										天气 · {entry.weather}
+										{t.diaryDetail.weather} · {entry.weather}
 									</span>
 								)}
-								<span>写于 {formatDateTime(entry.created_at)}</span>
-								{entry.updated_at !== entry.created_at && <span>最后修改于 {formatDateTime(entry.updated_at)}</span>}
+								<span>{t.diaryDetail.writtenAt} {formatDateTime(entry.created_at, locale)}</span>
+								{entry.updated_at !== entry.created_at && (
+									<span>{t.diaryDetail.updatedAt} {formatDateTime(entry.updated_at, locale)}</span>
+								)}
 							</div>
 						</header>
 						<hr class="diary-article__rule" />
 						<div class="prose" set:html={html} />
 						<footer class="diary-article__foot">
-							<span class="diary-article__stamp">Happy Diary · {formatDate(entry.published_at, "numeric")}</span>
-							<span>— 这一页写到这里 —</span>
+							<span class="diary-article__stamp">{t.layout.siteName} · {formatDate(entry.published_at, "numeric", locale)}</span>
+							<span>{t.diaryDetail.endMark}</span>
 						</footer>
 					</div>
 				</article>
@@ -153,17 +174,12 @@ const styleCount = entry
 
 			<div class="diary-page__under">
 				<p class="diary-page__hint">
-					{styleCount > 0
-						? `这一页用了 ${styleCount} 处自定义样式：文字颜色、荧光标记和字体都来自编辑时的调色板。`
-						: entry.content_format === "html"
-							? "这一页的标题、字色和标记都保存在正文里。"
-							: "这一页保留了纸张本来的样子。"}
-					{isOwner ? "你可以在自己的私密日记里继续编辑它。" : "注册账号后，也可以写下属于自己的日记。"}
+					{hint} {isOwner ? t.diaryDetail.ownerHint : t.diaryDetail.guestHint}
 				</p>
-				<nav class="diary-page__nav" aria-label="相邻日记">
-					{newer && <a class="btn btn--small btn--ghost" href={`/diary/${newer.public_id}`}>← 更新的一页</a>}
-					<a class="btn btn--small btn--ghost" href="/diary/">全部日记</a>
-					{older && <a class="btn btn--small btn--ghost" href={`/diary/${older.public_id}`}>更早的一页 →</a>}
+				<nav class="diary-page__nav" aria-label={t.diaryDetail.navAria}>
+					{newer && <a class="btn btn--small btn--ghost" href={`/diary/${newer.public_id}`}>{t.diaryDetail.newer}</a>}
+					<a class="btn btn--small btn--ghost" href="/diary/">{t.diaryDetail.allEntries}</a>
+					{older && <a class="btn btn--small btn--ghost" href={`/diary/${older.public_id}`}>{t.diaryDetail.older}</a>}
 				</nav>
 			</div>
 		</div>
@@ -171,7 +187,8 @@ const styleCount = entry
 ) : (
 	<NotFoundPage
 		user={user}
-		title="这一页不在日记本里"
-		message="它可能已经被撕下来收好了，也可能链接里有一个小小的笔误。"
+		locale={locale}
+		title={t.diaryDetail.notFoundTitle}
+		message={t.diaryDetail.notFoundMessage}
 	/>
 )}

@@ -4,11 +4,14 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { listUserFolders } from "@/lib/folders";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
 const user = await getSessionUser(DB, Astro.request);
 if (!user) return Astro.redirect("/login?next=%2Fstudio%2Fnew");
+const locale = getLocaleFromRequest(Astro.request);
+const t = getDictionary(locale);
 const folders = await listUserFolders(DB, user.id);
 const requestedFolder = Astro.url.searchParams.get("folder");
 const requestedFolderId =
@@ -18,11 +21,12 @@ const initialFolderId = folders.some((folder) => folder.id === requestedFolderId
 	: null;
 ---
 
-<BaseLayout title="写新日记" description="写一篇新的日记。" user={user} active="studio">
+<BaseLayout title={t.common.newEntryTitle} description={t.common.newEntryDescription} user={user} active="studio">
 	<DiaryEditor
 		userName={user.username}
 		folders={folders.map((folder) => ({ id: folder.id, name: folder.name }))}
 		{initialFolderId}
+		{locale}
 		client:load
 	/>
 </BaseLayout>

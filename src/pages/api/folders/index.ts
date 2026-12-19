@@ -13,7 +13,7 @@ export const GET: APIRoute = async ({ request }) => {
 		const folders = await listUserFolders(DB, user.id);
 		return jsonResponse({ ok: true, folders });
 	} catch (error) {
-		return errorResponse(error);
+		return errorResponse(error, request);
 	}
 };
 
@@ -28,6 +28,6 @@ export const POST: APIRoute = async ({ request, url }) => {
 		const folder = await createFolder(DB, user.id, body.name);
 		return jsonResponse({ ok: true, folder }, 201);
 	} catch (error) {
-		return errorResponse(error);
+		return errorResponse(error, request);
 	}
 };

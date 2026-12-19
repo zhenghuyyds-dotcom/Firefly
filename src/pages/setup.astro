@@ -4,10 +4,13 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser, isSetupRequired } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { safeNextPath } from "@/lib/http";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 const next = safeNextPath(Astro.url.searchParams.get("next"), "/studio");
 const { DB, SETUP_CODE } = getRuntimeEnv();
 await ensureSchema(DB);
+const locale = getLocaleFromRequest(Astro.request);
+const t = getDictionary(locale);
 
 const [user, setupRequired] = await Promise.all([
 	getSessionUser(DB, Astro.request),
@@ -18,32 +21,21 @@ if (!setupRequired) {
 }
 ---
 
-<BaseLayout
-	title="初始化日记本"
-	description="设置第一个站长账号，初始化 Happy Diary。"
-	user={null}
-	active="login"
->
+<BaseLayout title={t.setup.metaTitle} description={t.setup.description} user={null} active="login">
 	<div class="auth-page">
 		<aside class="auth-aside" aria-labelledby="setup-aside-title">
-			<span class="eyebrow"><span class="eyebrow__dot"></span> 首次使用 · 只做一次</span>
-			<h1 class="auth-aside__title" id="setup-aside-title">先把日记本<br /><em>布置好</em></h1>
-			<p class="auth-aside__lead">
-				这本日记本刚刚搭建好。先设置第一个站长账号；之后其他访客也可以从注册页面创建自己的账号和日记本。
-			</p>
+			<span class="eyebrow"><span class="eyebrow__dot"></span> {t.setup.eyebrow}</span>
+			<h1 class="auth-aside__title" id="setup-aside-title">
+				{t.setup.titleA}<br /><em>{t.setup.titleEm}</em>
+			</h1>
+			<p class="auth-aside__lead">{t.setup.lead}</p>
 			<ul class="auth-points">
-				<li>
-					<span class="auth-points__num" aria-hidden="true">01</span>
-					<span><strong>创建第一个站长账号。</strong> 账号和密码只有你自己知道，密码至少 8 位。</span>
-				</li>
-				<li>
-					<span class="auth-points__num" aria-hidden="true">02</span>
-					<span><strong>站长初始化只能进行一次。</strong> 完成后，访客可以从公开注册页面创建自己的账号。</span>
-				</li>
-				<li>
-					<span class="auth-points__num" aria-hidden="true">03</span>
-					<span><strong>准备好空白纸张。</strong> 登录成功后，就能去私密日记写第一篇日记。</span>
-				</li>
+				{t.setup.points.map((point, index) => (
+					<li>
+						<span class="auth-points__num" aria-hidden="true">0{index + 1}</span>
+						<span><strong>{point.strong}</strong>{point.text}</span>
+					</li>
+				))}
 			</ul>
 
 			<div class="auth-aside__doodle" aria-hidden="true">
@@ -51,22 +43,22 @@ if (!setupRequired) {
 				<span class="shape shape--plus">+</span>
 				<span class="shape shape--square"></span>
 				<span class="shape shape--eye"></span>
-				<span class="doodle-text">从这一页<br />开始写起</span>
+				<span class="doodle-text">{t.setup.doodle[0]}<br />{t.setup.doodle[1]}</span>
 			</div>
 		</aside>
 
 		<section class="auth-card" aria-labelledby="setup-card-title">
 			<div class="auth-card__head">
 				<div>
-					<span class="eyebrow"><span class="eyebrow__dot"></span> 初始化</span>
-					<h2 id="setup-card-title">初始化你的日记本</h2>
+					<span class="eyebrow"><span class="eyebrow__dot"></span> {t.setup.cardEyebrow}</span>
+					<h2 id="setup-card-title">{t.setup.cardTitle}</h2>
 				</div>
-				<span class="auth-card__badge">只做一次</span>
+				<span class="auth-card__badge">{t.setup.badge}</span>
 			</div>
 			<p class="setup-note">
-				<strong>这是第一次打开这本日记本。</strong> 请先设置一个你记得住的站长账号和密码；初始化完成后，其他访客也可以注册自己的账号。
+				<strong>{t.setup.noteStrong}</strong>{t.setup.noteText}
 			</p>
-			<SetupForm next={next} setupCodeRequired={Boolean(SETUP_CODE)} client:load />
+			<SetupForm next={next} setupCodeRequired={Boolean(SETUP_CODE)} {locale} client:load />
 		</section>
 	</div>
 </BaseLayout>

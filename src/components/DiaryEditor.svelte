@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onMount, tick, untrack } from "svelte";
 import { countWords, formatDateTime } from "@/lib/format";
+import { getDictionary, type Locale } from "@/lib/i18n";
 import {
 	FONT_FAMILY_CSS,
 	FONT_STYLES,
@@ -51,17 +52,34 @@ const TOP_LEVEL_BLOCK_TAGS = new Set([
 
 let {
 	entry = null,
-	userName = "写日记的人",
+	userName = "",
 	initialHtml = "",
 	folders = [],
 	initialFolderId = null,
+	locale = "zh",
 }: {
 	entry?: EditorEntry | null;
 	userName?: string;
 	initialHtml?: string;
 	folders?: EditorFolder[];
 	initialFolderId?: number | null;
+	locale?: Locale;
 } = $props();
+const dict = $derived(getDictionary(locale));
+const t = $derived(dict.editor);
+const displayUserName = $derived(userName || t.defaultAuthor);
+
+function swatchName(swatch: { name: string; nameEn: string }): string {
+	return locale === "en" ? swatch.nameEn : swatch.name;
+}
+
+function fontName(style: { value: FontStyleValue }): string {
+	return t.fontStyles[style.value];
+}
+
+function fontSample(sample: string): string {
+	return locale === "en" ? "Aa" : sample;
+}
 
 function makeSnapshot(
 	html: string,
@@ -972,13 +990,13 @@ async function save(): Promise<void> {
 	if (saving) return;
 	const html = readEditorHtml();
 	if (!html) {
-		saveMessage = { kind: "error", text: "先写下一点内容吧。" };
+		saveMessage = { kind: "error", text: t.saveEmpty };
 		editorEl?.focus();
 		return;
 	}
 	const saveTitle = title.trim();
 	saving = true;
-	saveMessage = { kind: "info", text: "正在把今天收进日记本…" };
+	saveMessage = { kind: "info", text: t.saveInfo };
 	const wasNew = savedId === null;
 	try {
 		const target = savedId ? `/api/entries/${encodeURIComponent(savedId)}` : "/api/entries";
@@ -1004,7 +1022,7 @@ async function save(): Promise<void> {
 			return;
 		}
 		if (!response.ok || !data?.ok) {
-			throw new Error(data?.error ?? "保存失败，请稍后再试。");
+			throw new Error(data?.error ?? t.saveFailed);
 		}
 		const saved = data.entry as EditorEntry;
 		title = saved.title;
@@ -1034,11 +1052,11 @@ async function save(): Promise<void> {
 		if (wasNew) {
 			window.history.replaceState({}, "", `/studio/edit/${saved.public_id}`);
 		}
-		saveMessage = { kind: "success", text: "已保存 ✓ 今天的这一页收好了。" };
+		saveMessage = { kind: "success", text: t.saveSuccess };
 	} catch (error) {
 		saveMessage = {
 			kind: "error",
-			text: error instanceof Error ? error.message : "保存失败，请稍后再试。",
+			text: error instanceof TypeError ? t.saveFailed : error instanceof Error ? error.message : t.saveFailed,
 		};
 	} finally {
 		saving = false;
@@ -1046,7 +1064,7 @@ async function save(): Promise<void> {
 }
 
 function confirmLeave(event: MouseEvent): void {
-	if (dirty && !window.confirm("这篇日记还有没保存的修改，确定离开吗？")) {
+	if (dirty && !window.confirm(t.confirmLeave)) {
 		event.preventDefault();
 	}
 }
@@ -1119,20 +1137,20 @@ onMount(() => {
 	<header class="editor-topbar">
 		<div class="editor-topbar__left">
 			<a class="btn btn--small btn--ghost" href="/studio" onclick={confirmLeave}>
-				<span aria-hidden="true">←</span> 私密日记
+				<span aria-hidden="true">←</span> {t.backPrivate}
 			</a>
 			<div class="editor-topbar__title">
-				<span class="editor-topbar__kicker">{savedId ? "编辑日记 · 修改这一页" : "新日记 · 写下今天"}</span>
-				<span class="editor-topbar__author">{userName} 的日记本</span>
+				<span class="editor-topbar__kicker">{savedId ? t.editKicker : t.newKicker}</span>
+				<span class="editor-topbar__author">{t.ownerPattern.replace("{name}", displayUserName)}</span>
 			</div>
 		</div>
 		<div class="editor-topbar__right">
 			{#if lastSavedAt}
-				<span class="editor-saved-time">上次保存 {formatDateTime(lastSavedAt)}</span>
+				<span class="editor-saved-time">{t.lastSaved.replace("{time}", formatDateTime(lastSavedAt, locale))}</span>
 			{/if}
 			<span class="dirty-chip" class:dirty-chip--dirty={dirty}>
 				<span class="dirty-chip__dot" aria-hidden="true"></span>
-				{dirty ? "有未保存的修改" : "内容已同步"}
+				{dirty ? t.dirty : t.synced}
 			</span>
 			{#if savedId && status === "published"}
 				<a
@@ -1140,7 +1158,7 @@ onMount(() => {
 					href={`/diary/${savedId}`}
 					target="_blank"
 					rel="noopener"
-					onclick={confirmLeave}>看看成稿 ↗</a
+					onclick={confirmLeave}>{t.viewEntry}</a
 				>
 			{/if}
 			<button
@@ -1149,14 +1167,14 @@ onMount(() => {
 				onclick={save}
 				disabled={saving}
 			>
-				{saving ? "保存中…" : savedId ? "保存修改" : "保存日记"}
+				{saving ? t.saving : savedId ? t.saveChanges : t.saveEntry}
 			</button>
 		</div>
 	</header>
 
-	<section class="editor-meta" aria-label="日记设置">
+	<section class="editor-meta" aria-label={t.metaAria}>
 		<div class="editor-meta__bottom">
-			<div class="status-toggle" aria-label="这篇日记是否公开">
+			<div class="status-toggle" aria-label={t.statusGroupAria}>
 				<button
 					class="status-option"
 					class:status-option--active={status === "published"}
@@ -1165,7 +1183,7 @@ onMount(() => {
 					onclick={() => (status = "published")}
 				>
 					<span class="status-option__dot" aria-hidden="true"></span>
-					<span><strong>公开</strong><small>所有人可见 · 收进公共日记本</small></span>
+					<span><strong>{t.publicLabel}</strong><small>{t.publicHint}</small></span>
 				</button>
 				<button
 					class="status-option"
@@ -1175,42 +1193,42 @@ onMount(() => {
 					onclick={() => (status = "private")}
 				>
 					<span class="status-option__lock" aria-hidden="true">◇</span>
-					<span><strong>私密</strong><small>只有自己可见</small></span>
+					<span><strong>{t.privateLabel}</strong><small>{t.privateHint}</small></span>
 				</button>
 			</div>
-			<label class="folder-picker" title="把这篇日记放进一个文件夹">
+			<label class="folder-picker" title={t.folderPickerTitle}>
 				<span class="folder-picker__icon" aria-hidden="true">
 					<svg viewBox="0 0 20 16" width="16" height="13">
 						<path d="M1 2.5h6l1.6 2H19v9.5H1z"></path>
 					</svg>
 				</span>
-				<span class="folder-picker__label">文件夹</span>
+				<span class="folder-picker__label">{t.folderLabel}</span>
 				<select
 					class="folder-picker__select"
-					aria-label="日记所属文件夹"
+					aria-label={t.folderSelectAria}
 					bind:value={folderValue}
 				>
-					<option value="">未分类</option>
+					<option value="">{dict.common.uncategorized}</option>
 					{#each folders as folder (folder.id)}
 						<option value={String(folder.id)}>{folder.name}</option>
 					{/each}
 				</select>
 			</label>
-			<label class="paper-indicator" title="点击更换纸张颜色">
+			<label class="paper-indicator" title={t.paperPickerTitle}>
 				<span class="paper-indicator__chip" style={paperDotStyle}></span>
-				<span>当前纸张 <code>{paperColor.toUpperCase()}</code></span>
+				<span>{t.currentPaper} <code>{paperColor.toUpperCase()}</code></span>
 				<input
 					class="paper-picker-input"
 					type="color"
-					aria-label="选择纸张颜色"
+					aria-label={t.paperPickerAria}
 					value={normalizeHexColor(paperColor) ?? "#fffdf5"}
 					oninput={(event) => (paperColor = event.currentTarget.value)}
 				/>
 			</label>
 			<div class="editor-counts" aria-live="polite">
-				<span><strong>{wordCount}</strong> 字</span>
-				<span><strong>{charCount}</strong> 字符</span>
-				<span><strong>{lineCount}</strong> 行</span>
+				<span><strong>{wordCount}</strong> {t.wordUnit}</span>
+				<span><strong>{charCount}</strong> {t.charUnit}</span>
+				<span><strong>{lineCount}</strong> {t.lineUnit}</span>
 			</div>
 		</div>
 	</section>
@@ -1221,14 +1239,14 @@ onMount(() => {
 			class="editor-pane editor-pane--write editor-composer"
 			class:editor-pane--paper-dark={isDark}
 			style={editorPaperVars}
-			aria-label="日记编辑区"
+			aria-label={t.editorAria}
 			onmousemove={handlePaneMouseMove}
 			onmouseleave={handlePaneMouseLeave}
 			onmousedown={handlePaneMouseDown}
 		>
 			<div class="pane-header">
-				<span class="pane-label"><span class="pane-letter">写</span> 写下今天</span>
-				<span class="pane-hint">选中调格式 · 左侧拖动排序</span>
+				<span class="pane-label"><span class="pane-letter">{t.paneLetter}</span> {t.paneTitle}</span>
+				<span class="pane-hint">{t.paneHint}</span>
 			</div>
 			<div class="diary-head-fields">
 				<input
@@ -1238,23 +1256,23 @@ onMount(() => {
 					name="diary-title"
 					maxlength="100"
 					autocomplete="off"
-					placeholder="给这一页写个标题（可不写）"
-					aria-label="日记标题（可选）"
+					placeholder={t.titlePlaceholder}
+					aria-label={t.titleAria}
 					bind:value={title}
 				/>
 				<div class="diary-submeta">
 					<label class="diary-meta-field diary-meta-field--date" for="diary-date-input">
-						<span class="diary-meta-field__label">日期</span>
+						<span class="diary-meta-field__label">{t.dateLabel}</span>
 						<input
 							id="diary-date-input"
 							type="date"
 							name="diary-date"
-							aria-label="日记日期（可选）"
+							aria-label={t.dateAria}
 							bind:value={entryDate}
 						/>
 					</label>
 					<label class="diary-meta-field diary-meta-field--weather" for="diary-weather-input">
-						<span class="diary-meta-field__label">天气</span>
+						<span class="diary-meta-field__label">{t.weatherLabel}</span>
 						<input
 							id="diary-weather-input"
 							type="text"
@@ -1262,13 +1280,13 @@ onMount(() => {
 							list="diary-weather-options"
 							maxlength="40"
 							autocomplete="off"
-							placeholder="可不写，如 晴 / 小雨"
-							aria-label="天气（可选）"
+							placeholder={t.weatherPlaceholder}
+							aria-label={t.weatherAria}
 							bind:value={weather}
 						/>
 					</label>
 					<datalist id="diary-weather-options">
-						{#each ["晴", "多云", "阴", "小雨", "大雨", "雪", "有风"] as option (option)}
+						{#each t.weatherSuggestions as option (option)}
 							<option value={option}></option>
 						{/each}
 					</datalist>
@@ -1281,10 +1299,10 @@ onMount(() => {
 				contenteditable={editorReady ? "true" : "false"}
 				role="textbox"
 				aria-multiline="true"
-				aria-label="日记正文"
+				aria-label={t.editorTextAria}
 				spellcheck="true"
 				data-empty="true"
-				data-placeholder="开始写今天的日记……选中文字可以设置标题、加粗、颜色等样式。"
+				data-placeholder={t.editorPlaceholder}
 				oninput={handleEditorInput}
 				onpaste={handlePaste}
 				onkeydown={handleEditorKeydown}
@@ -1309,15 +1327,15 @@ onMount(() => {
 					<button
 						type="button"
 						class="block-rail__btn block-rail__add"
-						title="在下方新增一段"
-						aria-label="在下方新增一段"
+						title={t.addBlockTitle}
+						aria-label={t.addBlockAria}
 						onclick={insertParagraphAfterActive}>+</button
 					>
 					<button
 						type="button"
 						class="block-rail__btn block-rail__handle"
-						title="拖动调整顺序，或点击打开菜单"
-						aria-label="调整这一段顺序"
+						title={t.handleTitle}
+						aria-label={t.handleAria}
 						aria-expanded={blockMenuOpen}
 						draggable="true"
 						ondragstart={handleBlockDragStart}
@@ -1338,33 +1356,33 @@ onMount(() => {
 					<div
 						class="block-rail__menu"
 						role="menu"
-						aria-label="段落操作"
+						aria-label={t.menuAria}
 						style={`top:${blockRailTop + 34}px`}
 					>
 						<button
 							type="button"
 							role="menuitem"
 							disabled={blockIndex <= 0}
-							onclick={() => moveActiveBlock(-1)}>↑ 上移</button
+							onclick={() => moveActiveBlock(-1)}>{t.moveUp}</button
 						>
 						<button
 							type="button"
 							role="menuitem"
 							disabled={blockIndex >= blockCount - 1}
-							onclick={() => moveActiveBlock(1)}>↓ 下移</button
+							onclick={() => moveActiveBlock(1)}>{t.moveDown}</button
 						>
 						<button
 							type="button"
 							role="menuitem"
 							class="block-rail__menu-danger"
-							onclick={deleteActiveBlock}>删除这一段</button
+							onclick={deleteActiveBlock}>{t.deleteBlock}</button
 						>
 					</div>
 				{/if}
 			{/if}
 			<div class="write-footer">
-				<span>✎ 直接打字，写完点保存</span>
-				<span>选中文字调格式 · 拖动左侧 ⠿ 调整顺序</span>
+				<span>{t.footerLeft}</span>
+				<span>{t.footerRight}</span>
 			</div>
 		</section>
 	</div>
@@ -1374,7 +1392,7 @@ onMount(() => {
 			bind:this={toolbarEl}
 			class="selection-toolbar"
 			role="toolbar"
-			aria-label={`文字格式工具${selectedText ? `：${selectedText}` : ""}`}
+			aria-label={selectedText ? t.toolbarAriaSelected.replace("{text}", selectedText) : t.toolbarAria}
 			style={`left:${toolbarLeft}px; top:${toolbarTop}px`}
 			use:keepSelection
 		>
@@ -1383,193 +1401,196 @@ onMount(() => {
 					type="button"
 					class="tool-btn"
 					class:tool-btn--active={formatState.block === "H1"}
-					title="一级标题"
-					aria-label="一级标题"
-					onclick={() => toggleBlock("H1")}>一级</button
+					title={t.h1Title}
+					aria-label={t.h1Title}
+					onclick={() => toggleBlock("H1")}>{t.h1Short}</button
 				>
 				<button
 					type="button"
 					class="tool-btn"
 					class:tool-btn--active={formatState.block === "H2"}
-					title="二级标题"
-					aria-label="二级标题"
-					onclick={() => toggleBlock("H2")}>二级</button
+					title={t.h2Title}
+					aria-label={t.h2Title}
+					onclick={() => toggleBlock("H2")}>{t.h2Short}</button
 				>
 				<button
 					type="button"
 					class="tool-btn"
 					class:tool-btn--active={formatState.block === "H3"}
-					title="三级标题"
-					aria-label="三级标题"
-					onclick={() => toggleBlock("H3")}>三级</button
+					title={t.h3Title}
+					aria-label={t.h3Title}
+					onclick={() => toggleBlock("H3")}>{t.h3Short}</button
 				>
 				<span class="selection-toolbar__divider" aria-hidden="true"></span>
 				<button
 					type="button"
 					class="tool-btn tool-btn--bold"
 					class:tool-btn--active={formatState.bold}
-					title="加粗"
-					aria-label="加粗"
+					title={t.boldTitle}
+					aria-label={t.boldTitle}
 					aria-pressed={formatState.bold}
-					onclick={() => runCommand("bold")}>粗</button
+					onclick={() => runCommand("bold")}>{t.boldShort}</button
 				>
 				<button
 					type="button"
 					class="tool-btn tool-btn--italic"
 					class:tool-btn--active={formatState.italic}
-					title="斜体"
-					aria-label="斜体"
+					title={t.italicTitle}
+					aria-label={t.italicTitle}
 					aria-pressed={formatState.italic}
-					onclick={() => runCommand("italic")}>斜</button
+					onclick={() => runCommand("italic")}>{t.italicShort}</button
 				>
 				<button
 					type="button"
 					class="tool-btn tool-btn--underline"
 					class:tool-btn--active={formatState.underline}
-					title="下划线"
-					aria-label="下划线"
+					title={t.underlineTitle}
+					aria-label={t.underlineTitle}
 					aria-pressed={formatState.underline}
-					onclick={() => runCommand("underline")}>下</button
+					onclick={() => runCommand("underline")}>{t.underlineShort}</button
 				>
 				<button
 					type="button"
 					class="tool-btn tool-btn--strike"
 					class:tool-btn--active={formatState.strike}
-					title="删除线"
-					aria-label="删除线"
+					title={t.strikeTitle}
+					aria-label={t.strikeTitle}
 					aria-pressed={formatState.strike}
-					onclick={() => runCommand("strikeThrough")}>删</button
+					onclick={() => runCommand("strikeThrough")}>{t.strikeShort}</button
 				>
 				<span class="selection-toolbar__divider" aria-hidden="true"></span>
 				<button
 					type="button"
 					class="tool-btn tool-btn--text"
 					class:tool-btn--active={activePalette === "ink"}
-					title="字体颜色"
-					aria-label="字体颜色"
+					title={t.inkTitle}
+					aria-label={t.inkTitle}
 					aria-expanded={activePalette === "ink"}
-					onclick={() => togglePalette("ink")}>字色</button
+					onclick={() => togglePalette("ink")}>{t.inkShort}</button
 				>
 				<button
 					type="button"
 					class="tool-btn tool-btn--text"
 					class:tool-btn--active={activePalette === "highlight"}
-					title="背景颜色"
-					aria-label="背景颜色"
+					title={t.highlightTitle}
+					aria-label={t.highlightTitle}
 					aria-expanded={activePalette === "highlight"}
-					onclick={() => togglePalette("highlight")}>背景</button
+					onclick={() => togglePalette("highlight")}>{t.highlightShort}</button
 				>
 				<button
 					type="button"
 					class="tool-btn tool-btn--text"
 					class:tool-btn--active={activePalette === "font"}
-					title="字体格式"
-					aria-label="字体格式"
+					title={t.fontTitle}
+					aria-label={t.fontTitle}
 					aria-expanded={activePalette === "font"}
-					onclick={() => togglePalette("font")}>字体</button
+					onclick={() => togglePalette("font")}>{t.fontShort}</button
 				>
 				<span class="selection-toolbar__divider" aria-hidden="true"></span>
 				<button
 					type="button"
 					class="tool-btn tool-btn--text"
 					class:tool-btn--active={formatState.block === "BLOCKQUOTE"}
-					title="引用"
-					aria-label="引用"
+					title={t.quoteTitle}
+					aria-label={t.quoteTitle}
 					aria-pressed={formatState.block === "BLOCKQUOTE"}
-					onclick={() => toggleBlock("BLOCKQUOTE")}>引用</button
+					onclick={() => toggleBlock("BLOCKQUOTE")}>{t.quoteTitle}</button
 				>
 				<button
 					type="button"
 					class="tool-btn tool-btn--text"
-					title="无序列表"
-					aria-label="无序列表"
-					onclick={() => runCommand("insertUnorderedList")}>列表</button
+					title={t.bulletsTitle}
+					aria-label={t.bulletsTitle}
+					onclick={() => runCommand("insertUnorderedList")}>{t.bulletsShort}</button
 				>
 				<button
 					type="button"
 					class="tool-btn tool-btn--text"
-					title="有序列表"
-					aria-label="有序列表"
-					onclick={() => runCommand("insertOrderedList")}>有序</button
+					title={t.numberedTitle}
+					aria-label={t.numberedTitle}
+					onclick={() => runCommand("insertOrderedList")}>{t.numberedShort}</button
 				>
 				<button
 					type="button"
 					class="tool-btn tool-btn--text"
 					class:tool-btn--active={formatState.task}
-					title="任务清单"
-					aria-label="任务清单"
+					title={t.tasksTitle}
+					aria-label={t.tasksTitle}
 					aria-pressed={formatState.task}
-					onclick={toggleTaskList}>任务</button
+					onclick={toggleTaskList}>{t.tasksShort}</button
 				>
 				<button
 					type="button"
 					class="tool-btn tool-btn--text tool-btn--muted"
-					title="清除选中文字的格式"
-					aria-label="清除格式"
-					onclick={clearFormatting}>清除</button
+					title={t.clearTitle}
+					aria-label={t.clearAria}
+					onclick={clearFormatting}>{t.clearShort}</button
 				>
 			</div>
 			{#if activePalette === "ink"}
 				<div class="selection-toolbar__palette">
 					{#each INK_COLORS as swatch (swatch.value)}
+						{@const label = swatchName(swatch)}
 						<button
 							type="button"
 							class="tool-swatch"
 							style={`background:${swatch.value}`}
-							title={`文字颜色：${swatch.name}`}
-							aria-label={`文字颜色：${swatch.name}`}
+							title={t.inkSwatchTitle.replace("{name}", label)}
+							aria-label={t.inkSwatchTitle.replace("{name}", label)}
 							onclick={() => applyColor(swatch.value, "ink")}
 						></button>
 					{/each}
 					<input
 						class="tool-color-input"
 						type="color"
-						aria-label="自定义文字颜色"
+						aria-label={t.customInkAria}
 						bind:value={customInkHex}
 					/>
 					<button
 						type="button"
 						class="tool-btn tool-btn--text"
-						onclick={() => applyColor(customInkHex, "ink")}>应用</button
+						onclick={() => applyColor(customInkHex, "ink")}>{t.apply}</button
 					>
 				</div>
 			{:else if activePalette === "highlight"}
 				<div class="selection-toolbar__palette">
 					{#each HIGHLIGHT_COLORS as swatch (swatch.value)}
+						{@const label = swatchName(swatch)}
 						<button
 							type="button"
 							class="tool-swatch"
 							style={`background:${swatch.value}`}
-							title={`背景颜色：${swatch.name}`}
-							aria-label={`背景颜色：${swatch.name}`}
+							title={t.highlightSwatchTitle.replace("{name}", label)}
+							aria-label={t.highlightSwatchTitle.replace("{name}", label)}
 							onclick={() => applyColor(swatch.value, "highlight")}
 						></button>
 					{/each}
 					<input
 						class="tool-color-input"
 						type="color"
-						aria-label="自定义背景颜色"
+						aria-label={t.customHighlightAria}
 						bind:value={customHighlightHex}
 					/>
 					<button
 						type="button"
 						class="tool-btn tool-btn--text"
-						onclick={() => applyColor(customHighlightHex, "highlight")}>应用</button
+						onclick={() => applyColor(customHighlightHex, "highlight")}>{t.apply}</button
 					>
 				</div>
 			{:else if activePalette === "font"}
 				<div class="selection-toolbar__palette">
 					{#each FONT_STYLES as style (style.value)}
+						{@const label = fontName(style)}
 						<button
 							type="button"
 							class="tool-font-btn"
 							style={`font-family:${FONT_FAMILY_CSS[style.value]}`}
-							title={`字体格式：${style.name}`}
-							aria-label={`字体格式：${style.name}`}
+							title={t.fontOptionAria.replace("{name}", label)}
+							aria-label={t.fontOptionAria.replace("{name}", label)}
 							onclick={() => applyFont(style.value)}
 						>
-							<span>{style.sample}</span>
-							<small>{style.name}</small>
+							<span>{fontSample(style.sample)}</span>
+							<small>{label}</small>
 						</button>
 					{/each}
 				</div>

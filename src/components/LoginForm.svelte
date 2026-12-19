@@ -1,7 +1,11 @@
 <script lang="ts">
 import { safeNextPath } from "@/lib/http";
+import { getDictionary, type Locale } from "@/lib/i18n";
 
-let { next = "/studio" }: { next?: string } = $props();
+let { next = "/studio", locale = "zh" }: { next?: string; locale?: Locale } = $props();
+const dict = $derived(getDictionary(locale));
+const tr = $derived(dict.forms.login);
+const common = $derived(dict.common);
 let username = $state("");
 let password = $state("");
 let showPassword = $state(false);
@@ -13,7 +17,7 @@ async function handleSubmit(event: SubmitEvent) {
 	if (submitting) return;
 	error = "";
 	if (!username.trim() || !password) {
-		error = "请输入账号和密码。";
+		error = tr.empty;
 		return;
 	}
 	submitting = true;
@@ -25,12 +29,12 @@ async function handleSubmit(event: SubmitEvent) {
 		});
 		const data = await response.json().catch(() => null);
 		if (!response.ok || !data?.ok) {
-			error = data?.error ?? "登录失败，请稍后再试。";
+			error = data?.error ?? tr.failed;
 			return;
 		}
 		window.location.href = safeNextPath(next, "/studio");
 	} catch {
-		error = "网络开小差了，请检查连接后再试。";
+		error = tr.network;
 	} finally {
 		submitting = false;
 	}
@@ -41,7 +45,7 @@ async function handleSubmit(event: SubmitEvent) {
 	<div class="field">
 		<label class="field-label" for="login-username">
 			<span class="field-num">01</span>
-			账号
+			{tr.usernameLabel}
 		</label>
 		<input
 			id="login-username"
@@ -52,7 +56,7 @@ async function handleSubmit(event: SubmitEvent) {
 			autocapitalize="none"
 			spellcheck="false"
 			maxlength="64"
-			placeholder="输入你的账号"
+			placeholder={tr.usernamePlaceholder}
 			bind:value={username}
 			disabled={submitting}
 		/>
@@ -61,7 +65,7 @@ async function handleSubmit(event: SubmitEvent) {
 	<div class="field">
 		<label class="field-label" for="login-password">
 			<span class="field-num">02</span>
-			密码
+			{tr.passwordLabel}
 		</label>
 		<div class="password-row">
 			<input
@@ -71,18 +75,18 @@ async function handleSubmit(event: SubmitEvent) {
 				name="password"
 				autocomplete="current-password"
 				maxlength="128"
-				placeholder="输入你的密码"
+				placeholder={tr.passwordPlaceholder}
 				bind:value={password}
 				disabled={submitting}
 			/>
 			<button
 				class="btn btn--tiny btn--ghost"
 				type="button"
-				aria-label={showPassword ? "隐藏密码" : "显示密码"}
+				aria-label={showPassword ? tr.hideAria : tr.showAria}
 				aria-pressed={showPassword}
 				onclick={() => (showPassword = !showPassword)}
 			>
-				{showPassword ? "隐藏" : "显示"}
+				{showPassword ? common.hide : common.show}
 			</button>
 		</div>
 	</div>
@@ -93,13 +97,11 @@ async function handleSubmit(event: SubmitEvent) {
 
 	<button class="btn btn--primary btn--block btn--big" type="submit" disabled={submitting}>
 		{#if submitting}
-			正在翻开日记本…
+			{tr.submitting}
 		{:else}
-			进入私密日记 <span aria-hidden="true">→</span>
+			{tr.submit} <span aria-hidden="true">→</span>
 		{/if}
 	</button>
 
-	<p class="auth-form__foot">
-		登录后就能回到自己的私密日记：写日记、调颜色、换纸张，也可以把某一篇设为仅自己可见。
-	</p>
+	<p class="auth-form__foot">{tr.foot}</p>
 </form>

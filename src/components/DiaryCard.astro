@@ -1,16 +1,19 @@
 ---
 import type { Entry } from "@/lib/entries";
 import { displayEntryTitle, formatDate, formatDiaryDate } from "@/lib/format";
+import { getDictionary, type Locale } from "@/lib/i18n";
 import { isDarkColor } from "@/lib/palette";
 
 interface Props {
 	entry: Entry;
+	locale?: Locale;
 }
 
-const { entry } = Astro.props;
+const { entry, locale = "zh" } = Astro.props;
+const t = getDictionary(locale);
 const dark = isDarkColor(entry.paper_color);
-const authorName = entry.author_name ?? "匿名";
-const title = displayEntryTitle(entry.title, entry.excerpt);
+const authorName = entry.author_name ?? t.common.anonymous;
+const title = displayEntryTitle(entry.title, entry.excerpt, locale);
 const paperStyle = [
 	`--paper:${entry.paper_color}`,
 	`--paper-ink:${dark ? "#fffdf5" : "#1b1b1b"}`,
@@ -34,28 +37,28 @@ for (const color of [
 	class="diary-card"
 	href={`/diary/${entry.public_id}`}
 	style={paperStyle}
-	aria-label={`阅读 ${authorName} 的日记：${title}`}
+	aria-label={t.common.readEntry.replace("{author}", authorName).replace("{title}", title)}
 >
 	<span class="diary-card__tape" aria-hidden="true"></span>
 	<div class="diary-card__paper">
 		<div class="diary-card__meta">
 			<span>
 				{authorName} · {entry.diary_date
-					? formatDiaryDate(entry.diary_date)
-					: formatDate(entry.published_at, "short")}{entry.weather ? ` · ${entry.weather}` : ""}
+					? formatDiaryDate(entry.diary_date, locale)
+					: formatDate(entry.published_at, "short", locale)}{entry.weather ? ` · ${entry.weather}` : ""}
 			</span>
 		</div>
 		<h3 class="diary-card__title">{title}</h3>
-		<p class="diary-card__excerpt">{entry.excerpt || "（这一页还没有正文）"}</p>
+		<p class="diary-card__excerpt">{entry.excerpt || t.card.noContent}</p>
 		<div class="diary-card__palette" aria-hidden="true">
 			{dots.map((color) => <span style={`background:${color}`}></span>)}
-			<small>{entry.word_count} 字</small>
+			<small>{entry.word_count} {entry.word_count === 1 ? t.common.wordSingular : t.common.wordPlural}</small>
 		</div>
 	</div>
 	<div class="diary-card__foot">
-		<span>翻开这一页</span>
+		<span>{t.card.openPage}</span>
 		<span class="diary-card__more">
-			<small>{formatDate(entry.published_at, "numeric")}</small>
+			<small>{formatDate(entry.published_at, "numeric", locale)}</small>
 			<i aria-hidden="true">→</i>
 		</span>
 	</div>

@@ -1,5 +1,6 @@
 export type ColorOption = {
 	name: string;
+	nameEn: string;
 	value: string;
 };
 
@@ -9,46 +10,46 @@ export const DEFAULT_PAPER_COLOR = "#fffdf5";
 export const DEFAULT_INK_COLOR = "#1b1b1b";
 
 export const INK_COLORS: readonly ColorOption[] = [
-	{ name: "墨黑", value: "#1b1b1b" },
-	{ name: "石墨", value: "#57534e" },
-	{ name: "纸白", value: "#ffffff" },
-	{ name: "珊瑚", value: "#ff6b6b" },
-	{ name: "柿子橙", value: "#f97316" },
-	{ name: "柠檬黄", value: "#eab308" },
-	{ name: "薄荷绿", value: "#10b981" },
-	{ name: "天空蓝", value: "#0ea5e9" },
-	{ name: "电光紫", value: "#8b5cf6" },
-	{ name: "泡泡粉", value: "#ec4899" },
+	{ name: "墨黑", nameEn: "Ink", value: "#1b1b1b" },
+	{ name: "石墨", nameEn: "Graphite", value: "#57534e" },
+	{ name: "纸白", nameEn: "Paper", value: "#ffffff" },
+	{ name: "珊瑚", nameEn: "Coral", value: "#ff6b6b" },
+	{ name: "柿子橙", nameEn: "Persimmon", value: "#f97316" },
+	{ name: "柠檬黄", nameEn: "Lemon", value: "#eab308" },
+	{ name: "薄荷绿", nameEn: "Mint", value: "#10b981" },
+	{ name: "天空蓝", nameEn: "Sky", value: "#0ea5e9" },
+	{ name: "电光紫", nameEn: "Violet", value: "#8b5cf6" },
+	{ name: "泡泡粉", nameEn: "Bubblegum", value: "#ec4899" },
 ];
 
 export const HIGHLIGHT_COLORS: readonly ColorOption[] = [
-	{ name: "荧光黄", value: "#f3ff5c" },
-	{ name: "蜜桃粉", value: "#ffd6e7" },
-	{ name: "薄荷青", value: "#a7f3d0" },
-	{ name: "晴空蓝", value: "#bae6fd" },
-	{ name: "葡萄紫", value: "#ddd6fe" },
-	{ name: "杏子橙", value: "#fed7aa" },
-	{ name: "番茄红", value: "#fecaca" },
-	{ name: "云朵白", value: "#ffffff" },
+	{ name: "荧光黄", nameEn: "Fluorescent yellow", value: "#f3ff5c" },
+	{ name: "蜜桃粉", nameEn: "Peach pink", value: "#ffd6e7" },
+	{ name: "薄荷青", nameEn: "Mint", value: "#a7f3d0" },
+	{ name: "晴空蓝", nameEn: "Sky blue", value: "#bae6fd" },
+	{ name: "葡萄紫", nameEn: "Grape", value: "#ddd6fe" },
+	{ name: "杏子橙", nameEn: "Apricot", value: "#fed7aa" },
+	{ name: "番茄红", nameEn: "Tomato", value: "#fecaca" },
+	{ name: "云朵白", nameEn: "Cloud white", value: "#ffffff" },
 ];
 
 export const PAPER_COLORS: readonly ColorOption[] = [
-	{ name: "奶油白", value: "#fffdf5" },
-	{ name: "暖杏色", value: "#fff3d9" },
-	{ name: "樱粉", value: "#ffe4ec" },
-	{ name: "薄荷", value: "#e3f8ec" },
-	{ name: "晴空", value: "#e3f2ff" },
-	{ name: "淡紫", value: "#eee7ff" },
-	{ name: "柠檬", value: "#f7ffb8" },
-	{ name: "纯白", value: "#ffffff" },
-	{ name: "墨夜", value: "#1f2430" },
-	{ name: "深海", value: "#102a43" },
-	{ name: "咖啡", value: "#3b2f2f" },
-	{ name: "雾灰", value: "#e9e5dc" },
-	{ name: "橘汽水", value: "#ffe0c2" },
-	{ name: "青柠", value: "#d9f7e8" },
-	{ name: "蔷薇", value: "#f5d0e6" },
-	{ name: "牛仔蓝", value: "#dbe7f7" },
+	{ name: "奶油白", nameEn: "Cream", value: "#fffdf5" },
+	{ name: "暖杏色", nameEn: "Warm apricot", value: "#fff3d9" },
+	{ name: "樱粉", nameEn: "Cherry pink", value: "#ffe4ec" },
+	{ name: "薄荷", nameEn: "Mint", value: "#e3f8ec" },
+	{ name: "晴空", nameEn: "Clear sky", value: "#e3f2ff" },
+	{ name: "淡紫", nameEn: "Lavender", value: "#eee7ff" },
+	{ name: "柠檬", nameEn: "Lemon", value: "#f7ffb8" },
+	{ name: "纯白", nameEn: "White", value: "#ffffff" },
+	{ name: "墨夜", nameEn: "Ink night", value: "#1f2430" },
+	{ name: "深海", nameEn: "Deep sea", value: "#102a43" },
+	{ name: "咖啡", nameEn: "Coffee", value: "#3b2f2f" },
+	{ name: "雾灰", nameEn: "Misty grey", value: "#e9e5dc" },
+	{ name: "橘汽水", nameEn: "Orange soda", value: "#ffe0c2" },
+	{ name: "青柠", nameEn: "Lime", value: "#d9f7e8" },
+	{ name: "蔷薇", nameEn: "Rose", value: "#f5d0e6" },
+	{ name: "牛仔蓝", nameEn: "Denim blue", value: "#dbe7f7" },
 ];
 
 export const FONT_STYLES: readonly { name: string; value: FontStyleValue; sample: string }[] = [

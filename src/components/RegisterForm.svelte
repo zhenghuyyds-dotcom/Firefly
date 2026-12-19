@@ -1,7 +1,11 @@
 <script lang="ts">
 import { safeNextPath } from "@/lib/http";
+import { getDictionary, type Locale } from "@/lib/i18n";
 
-let { next = "/studio" }: { next?: string } = $props();
+let { next = "/studio", locale = "zh" }: { next?: string; locale?: Locale } = $props();
+const dict = $derived(getDictionary(locale));
+const tr = $derived(dict.forms.register);
+const common = $derived(dict.common);
 let username = $state("");
 let password = $state("");
 let confirmPassword = $state("");
@@ -15,19 +19,19 @@ async function handleSubmit(event: SubmitEvent) {
 	error = "";
 	const cleanName = username.trim();
 	if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{2,24}$/.test(cleanName)) {
-		error = "账号需为 2–24 位中英文、数字或下划线。";
+		error = tr.usernameRule;
 		return;
 	}
 	if (password.length < 8) {
-		error = "密码至少需要 8 位。";
+		error = tr.passwordShort;
 		return;
 	}
 	if (password.length > 128) {
-		error = "密码最多 128 位。";
+		error = tr.passwordLong;
 		return;
 	}
 	if (password !== confirmPassword) {
-		error = "两次输入的密码不一样，请再检查一下。";
+		error = tr.mismatch;
 		return;
 	}
 	submitting = true;
@@ -39,12 +43,12 @@ async function handleSubmit(event: SubmitEvent) {
 		});
 		const data = await response.json().catch(() => null);
 		if (!response.ok || !data?.ok) {
-			error = data?.error ?? "注册失败，请稍后再试。";
+			error = data?.error ?? tr.failed;
 			return;
 		}
 		window.location.href = safeNextPath(next, "/studio");
 	} catch {
-		error = "网络开小差了，请检查连接后再试。";
+		error = tr.network;
 	} finally {
 		submitting = false;
 	}
@@ -55,7 +59,7 @@ async function handleSubmit(event: SubmitEvent) {
 	<div class="field">
 		<label class="field-label" for="register-username">
 			<span class="field-num">01</span>
-			账号
+			{tr.usernameLabel}
 		</label>
 		<input
 			id="register-username"
@@ -66,7 +70,7 @@ async function handleSubmit(event: SubmitEvent) {
 			autocapitalize="none"
 			spellcheck="false"
 			maxlength="24"
-			placeholder="2–24 位中英文、数字或下划线"
+			placeholder={tr.usernamePlaceholder}
 			bind:value={username}
 			disabled={submitting}
 		/>
@@ -75,7 +79,7 @@ async function handleSubmit(event: SubmitEvent) {
 	<div class="field">
 		<label class="field-label" for="register-password">
 			<span class="field-num">02</span>
-			设置密码
+			{tr.passwordLabel}
 		</label>
 		<div class="password-row">
 			<input
@@ -85,18 +89,18 @@ async function handleSubmit(event: SubmitEvent) {
 				name="new-password"
 				autocomplete="new-password"
 				maxlength="128"
-				placeholder="至少 8 位，只有你自己知道"
+				placeholder={tr.passwordPlaceholder}
 				bind:value={password}
 				disabled={submitting}
 			/>
 			<button
 				class="btn btn--tiny btn--ghost"
 				type="button"
-				aria-label={showPassword ? "隐藏密码" : "显示密码"}
+				aria-label={showPassword ? tr.hideAria : tr.showAria}
 				aria-pressed={showPassword}
 				onclick={() => (showPassword = !showPassword)}
 			>
-				{showPassword ? "隐藏" : "显示"}
+				{showPassword ? common.hide : common.show}
 			</button>
 		</div>
 	</div>
@@ -104,7 +108,7 @@ async function handleSubmit(event: SubmitEvent) {
 	<div class="field">
 		<label class="field-label" for="register-confirm">
 			<span class="field-num">03</span>
-			再输一次密码
+			{tr.confirmLabel}
 		</label>
 		<input
 			id="register-confirm"
@@ -113,7 +117,7 @@ async function handleSubmit(event: SubmitEvent) {
 			name="confirm-password"
 			autocomplete="new-password"
 			maxlength="128"
-			placeholder="确认刚才的密码"
+			placeholder={tr.confirmPlaceholder}
 			bind:value={confirmPassword}
 			disabled={submitting}
 		/>
@@ -125,13 +129,11 @@ async function handleSubmit(event: SubmitEvent) {
 
 	<button class="btn btn--primary btn--block btn--big" type="submit" disabled={submitting}>
 		{#if submitting}
-			正在创建你的账号…
+			{tr.submitting}
 		{:else}
-			创建账号，开始写日记 <span aria-hidden="true">→</span>
+			{tr.submit} <span aria-hidden="true">→</span>
 		{/if}
 	</button>
 
-	<p class="auth-form__foot">
-		注册成功后会直接进入你的私密日记。每人都有独立的日记本，公开的日记会出现在公共日记本里，私密日记只有自己可见。
-	</p>
+	<p class="auth-form__foot">{tr.foot}</p>
 </form>

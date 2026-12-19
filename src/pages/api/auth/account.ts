@@ -19,6 +19,6 @@ export const POST: APIRoute = async ({ request, url }) => {
 			"set-cookie": `${SESSION_COOKIE}=${encodeURIComponent(result.token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure}`,
 		});
 	} catch (error) {
-		return errorResponse(error);
+		return errorResponse(error, request);
 	}
 };

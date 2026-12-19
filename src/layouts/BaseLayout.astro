@@ -1,5 +1,6 @@
 ---
 import "@/styles/global.css";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 type HeaderUser = { username: string } | null;
 
@@ -11,20 +12,18 @@ interface Props {
 	bodyClass?: string;
 }
 
-const {
-	title,
-	description = "Happy Diary：每个人都可以注册账号写日记，用富文本和调色板给文字与纸张换颜色。",
-	user = null,
-	active = "",
-	bodyClass = "",
-} = Astro.props;
-
-const siteName = "Happy Diary";
+const { title, user = null, active = "", bodyClass = "" } = Astro.props;
+const locale = getLocaleFromRequest(Astro.request);
+const t = getDictionary(locale);
+const description = Astro.props.description ?? t.layout.defaultDescription;
+const siteName = t.layout.siteName;
 const fullTitle = title.includes(siteName) ? title : `${title} · ${siteName}`;
+const brandStamp = locale === "zh" ? "日" : "H";
+const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 ---
 
 <!doctype html>
-<html lang="zh-CN">
+<html lang={locale === "zh" ? "zh-CN" : "en"}>
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -37,7 +36,7 @@ const fullTitle = title.includes(siteName) ? title : `${title} · ${siteName}`;
 		<meta property="og:title" content={fullTitle} />
 		<meta property="og:description" content={description} />
 		<meta name="twitter:card" content="summary" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" type="image/svg+xml" href={favicon} />
 		<script is:inline>
 			(() => {
 				const root = document.documentElement;
@@ -57,51 +56,62 @@ const fullTitle = title.includes(siteName) ? title : `${title} · ${siteName}`;
 		</script>
 	</head>
 	<body class={bodyClass}>
-		<a class="skip-link" href="#main-content">跳到正文</a>
+		<a class="skip-link" href="#main-content">{t.layout.skip}</a>
 
 		<header class="site-header">
 			<div class="site-header__inner">
-				<a class="site-brand" href="/" aria-label="Happy Diary 首页">
-					<span class="site-brand__stamp" aria-hidden="true">H</span>
+				<a class="site-brand" href="/" aria-label={t.layout.brandHomeLabel}>
+					<span class="site-brand__stamp" aria-hidden="true">{brandStamp}</span>
 					<span class="site-brand__name">
-						Happy Diary
-						<small>每个人的日记本</small>
+						{siteName}
+						<small>{t.layout.brandTagline}</small>
 					</span>
 				</a>
 
-				<nav class="site-nav" aria-label="主导航">
-					<a class="site-nav__link" href="/" aria-current={active === "home" ? "page" : undefined}>首页</a>
-					<a class="site-nav__link" href="/diary/" aria-current={active === "diary" ? "page" : undefined}>日记本</a>
-					<a class="site-nav__link" href="/about/" aria-current={active === "about" ? "page" : undefined}>关于</a>
+				<nav class="site-nav" aria-label={t.layout.navAria}>
+					<a class="site-nav__link" href="/" aria-current={active === "home" ? "page" : undefined}>{t.layout.navHome}</a>
+					<a class="site-nav__link" href="/diary/" aria-current={active === "diary" ? "page" : undefined}>{t.layout.navDiary}</a>
+					<a class="site-nav__link" href="/about/" aria-current={active === "about" ? "page" : undefined}>{t.layout.navAbout}</a>
 					<a
 						class="site-nav__link site-nav__link--desk"
 						href={user ? "/studio" : "/login"}
 						aria-current={active === "studio" || active === "login" ? "page" : undefined}
 					>
-						{user ? "私密日记" : "登录"}
+						{user ? t.layout.navPrivate : t.layout.navLogin}
 					</a>
 				</nav>
 
 				<div class="site-header__actions">
-					<label class="theme-switcher" title="切换外观模式">
+					<button
+						class="locale-toggle"
+						type="button"
+						data-locale-toggle
+						data-next-locale={locale === "zh" ? "en" : "zh"}
+						title={t.layout.localeSwitchTitle}
+						aria-label={t.layout.localeSwitchTitle}
+					>
+						<span class="locale-toggle__icon" aria-hidden="true">{locale === "zh" ? "文" : "A"}</span>
+						{t.layout.localeSwitch}
+					</button>
+					<label class="theme-switcher" title={t.layout.themeTitle}>
 						<span class="theme-switcher__icon" aria-hidden="true">◐</span>
-						<span class="visually-hidden">外观模式</span>
-						<select class="theme-select" data-theme-select aria-label="外观模式">
-							<option value="system">跟随系统</option>
-							<option value="light">浅色</option>
-							<option value="dark">深色</option>
+						<span class="visually-hidden">{t.layout.appearance}</span>
+						<select class="theme-select" data-theme-select aria-label={t.layout.appearance}>
+							<option value="system">{t.layout.themeSystem}</option>
+							<option value="light">{t.layout.themeLight}</option>
+							<option value="dark">{t.layout.themeDark}</option>
 						</select>
 					</label>
 					{user ? (
 						<>
-							<a class="site-header__user" href="/studio/account" title="账号设置">
+							<a class="site-header__user" href="/studio/account" title={t.layout.accountSettings}>
 								<span class="site-header__user-dot" aria-hidden="true"></span>
 								{user.username}
 							</a>
-							<a class="btn btn--small btn--primary" href="/studio/new">写日记 <span aria-hidden="true">✎</span></a>
+							<a class="btn btn--small btn--primary" href="/studio/new">{t.layout.writeDiary} <span aria-hidden="true">✎</span></a>
 						</>
 					) : (
-						<a class="btn btn--small btn--primary" href="/register">注册写日记 <span aria-hidden="true">→</span></a>
+						<a class="btn btn--small btn--primary" href="/register">{t.layout.registerWrite} <span aria-hidden="true">→</span></a>
 					)}
 				</div>
 			</div>
@@ -115,21 +125,21 @@ const fullTitle = title.includes(siteName) ? title : `${title} · ${siteName}`;
 			<div class="site-footer__inner">
 				<div class="site-footer__brand">
 					<div class="site-footer__logo">
-						<span aria-hidden="true">H</span>
-						Happy Diary
+						<span aria-hidden="true">{brandStamp}</span>
+						{siteName}
 					</div>
-					<p>一支笔，一张纸，一个只属于你的角落。把今天写下来，给句子挑一个喜欢的颜色。</p>
+					<p>{t.layout.footerTagline}</p>
 				</div>
-				<nav class="site-footer__links" aria-label="页脚导航">
-					<a href="/">首页</a>
-					<a href="/diary/">日记本</a>
-					<a href="/about/">关于</a>
-					<a href={user ? "/studio" : "/login"}>{user ? "私密日记" : "登录"}</a>
+				<nav class="site-footer__links" aria-label={t.layout.footerNavAria}>
+					<a href="/">{t.layout.navHome}</a>
+					<a href="/diary/">{t.layout.navDiary}</a>
+					<a href="/about/">{t.layout.navAbout}</a>
+					<a href={user ? "/studio" : "/login"}>{user ? t.layout.navPrivate : t.layout.navLogin}</a>
 				</nav>
 			</div>
 			<div class="site-footer__bottom">
-				<span>© Happy Diary</span>
-				<span>写下来，古怪一点也没关系。</span>
+				<span>© {siteName}</span>
+				<span>{t.layout.footerSlogan}</span>
 			</div>
 		</footer>
 		<script is:inline>
@@ -175,6 +185,14 @@ const fullTitle = title.includes(siteName) ? title : `${title} · ${siteName}`;
 				media.addEventListener("change", onSystemChange);
 				window.addEventListener("storage", (event) => {
 					if (event.key === storageKey) apply(readMode());
+				});
+				document.querySelectorAll("[data-locale-toggle]").forEach((button) => {
+					button.addEventListener("click", () => {
+						const next = button.dataset.nextLocale;
+						if (next !== "zh" && next !== "en") return;
+						document.cookie = `diary-locale=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
+						window.location.reload();
+					});
 				});
 			})();
 		</script>

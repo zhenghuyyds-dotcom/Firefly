@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>快乐日记</title>
+  <rect x="9" y="8" width="47" height="47" rx="11" fill="#111111"/>
+  <rect x="5" y="5" width="47" height="47" rx="11" fill="#dfff2e" stroke="#111111" stroke-width="4"/>
+  <rect x="17" y="13" width="25" height="33" rx="4" fill="#fffdf5" stroke="#111111" stroke-width="3"/>
+  <path d="M23 23h13M23 30h13M23 37h8" fill="none" stroke="#111111" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="47" cy="47" r="10" fill="#ff6b6b" stroke="#111111" stroke-width="4"/>
+  <path d="M47 40.5l1.9 4.6 4.6 1.9-4.6 1.9L47 53.5l-1.9-4.6-4.6-1.9 4.6-1.9L47 40.5Z" fill="#fffdf5"/>
+</svg>

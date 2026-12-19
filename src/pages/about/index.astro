@@ -2,69 +2,50 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser, isSetupRequired } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
+const locale = getLocaleFromRequest(Astro.request);
+const t = getDictionary(locale);
 const [user, setupRequired] = await Promise.all([
 	getSessionUser(DB, Astro.request),
 	isSetupRequired(DB),
 ]);
 const writeHref = user ? "/studio/new" : setupRequired ? "/setup" : "/register";
+const writeLabel = user
+	? t.writeLabels.loggedIn
+	: setupRequired
+		? t.writeLabels.setup
+		: t.writeLabels.guest;
 ---
 
-<BaseLayout
-	title="关于这本日记本"
-	description="Happy Diary 是一本每个人都能写的日记本，可以换文字颜色、字体和纸张背景，也能用文件夹和标签整理日记。"
-	user={user}
-	active="about"
->
+<BaseLayout title={t.about.metaTitle} description={t.about.description} user={user} active="about">
 	<div class="about-page">
-		<span class="eyebrow"><span class="eyebrow__dot"></span> 关于这本日记本</span>
-		<h1>一本 <em>每个人都能写</em><br />的日记本。</h1>
-		<p class="about-page__lead">
-			这里曾经是一个个人站，现在被收拾成了一本简单的公共日记本。没有文章系统、评论、友链或别的需要照顾的栏目；
-			留下来的只有一件事：注册一个自己的账号，把今天写下来。
-		</p>
+		<span class="eyebrow"><span class="eyebrow__dot"></span> {t.about.eyebrow}</span>
+		<h1>
+			{t.about.headingBeforeEm}<em>{t.about.headingEm}</em>{t.about.headingAfterEm}<br />{t.about.headingLine2}
+		</h1>
+		<p class="about-page__lead">{t.about.lead}</p>
 
 		<div class="about-grid">
-			<article class="about-card">
-				<span class="about-card__num" aria-hidden="true">01</span>
-				<h2>直接在纸上写</h2>
-				<p>
-					在一张可以换色的纸上直接打字。选中文字会弹出工具条，可以设置标题、加粗、斜体、下划线、颜色、字体、引用、列表和待办；标题、日期和天气想写就写，不写也能保存。
-				</p>
-			</article>
-			<article class="about-card">
-				<span class="about-card__num" aria-hidden="true">02</span>
-				<h2>调色板换心情</h2>
-				<p>
-					选中一段文字，就能在调色板里挑一个文字颜色或荧光标记颜色，也可以换成衬线、等宽、手写或醒目的字体。整张纸的背景颜色同样能换。
-				</p>
-			</article>
-			<article class="about-card">
-				<span class="about-card__num" aria-hidden="true">03</span>
-				<h2>公开或私密</h2>
-				<p>
-					每个账号都有独立的私密日记，只能编辑自己的日记。每一篇都能自己决定：放进公开的日记本，或者设成仅自己可见；私密日记还能用文件夹分类，用 #标签 搜索。
-				</p>
-			</article>
+			{t.about.cards.map((card) => (
+				<article class="about-card">
+					<span class="about-card__num" aria-hidden="true">{card.num}</span>
+					<h2>{card.title}</h2>
+					<p>{card.text}</p>
+				</article>
+			))}
 		</div>
 
-		<pre class="about-code" aria-label="日记内容示例">今天的小事
-
-开心的事用橙色记下来，给重要的句子加一点荧光标记。
-
-生活不是等待风暴过去，而是学会在雨中给自己挑一个颜色。
-
-☑ 写下一件值得记住的小事
-☐ 明天记得早点睡</pre>
+		<pre class="about-code" aria-label={t.about.codeAria}>{t.about.codeSample}</pre>
 
 		<div class="about-actions">
 			<a class="btn btn--primary btn--big" href={writeHref}>
-				{user ? "写今天的日记" : setupRequired ? "布置我的日记本" : "注册账号写日记"} <span aria-hidden="true">→</span>
+				{writeLabel} <span aria-hidden="true">→</span>
 			</a>
-			<a class="btn btn--ghost btn--big" href="/diary/">翻开日记本</a>
-			{user && <a class="btn btn--ghost btn--big" href="/studio">回到私密日记</a>}
+			<a class="btn btn--ghost btn--big" href="/diary/">{t.common.openDiary}</a>
+			{user && <a class="btn btn--ghost btn--big" href="/studio">{t.common.backPrivate}</a>}
 		</div>
 	</div>
 </BaseLayout>

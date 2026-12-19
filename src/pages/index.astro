@@ -4,9 +4,12 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser, isSetupRequired } from "@/lib/auth";
 import { countPublicEntries, listPublicEntries } from "@/lib/entries";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
+const locale = getLocaleFromRequest(Astro.request);
+const t = getDictionary(locale);
 
 const [user, allEntries, totalCount, setupRequired] = await Promise.all([
 	getSessionUser(DB, Astro.request),
@@ -16,23 +19,14 @@ const [user, allEntries, totalCount, setupRequired] = await Promise.all([
 ]);
 const latest = allEntries.slice(0, 6);
 const writeHref = user ? "/studio/new" : setupRequired ? "/setup" : "/register";
-const writeLabel = user ? "写今天的日记" : setupRequired ? "布置我的日记本" : "注册账号写日记";
-const marqueeItems = [
-	"把今天写下来 <b>写慢一点</b>",
-	"用调色板换心情 <b>随心换色</b>",
-	"直接在纸上写 <b>随手记录</b>",
-	"给句子换件衣服 <b>换种字体</b>",
-	"每个人都有自己的日记本 <b>只属于你</b>",
-	"私密或公开，由你决定 <b>由你选择</b>",
-];
+const writeLabel = user
+	? t.writeLabels.loggedIn
+	: setupRequired
+		? t.writeLabels.setup
+		: t.writeLabels.guest;
 ---
 
-<BaseLayout
-	title="Happy Diary · 把今天写成一张会呼吸的纸"
-	description="Happy Diary：注册自己的账号，在可换色的日记纸上直接写字，给文字换颜色、换字体，也可以换一张喜欢的纸。"
-	user={user}
-	active="home"
->
+<BaseLayout title={t.home.metaTitle} description={t.home.description} user={user} active="home">
 	<div class="home">
 		<section class="hero" aria-labelledby="hero-title">
 			<div class="hero__blob" aria-hidden="true"></div>
@@ -40,41 +34,45 @@ const marqueeItems = [
 				<div class="hero__badge-row">
 					<span class="eyebrow eyebrow--light">
 						<span class="eyebrow__dot"></span>
-						每个人的公开日记本
+						{t.home.eyebrow}
 					</span>
 				</div>
 
 				<h1 class="hero-title" id="hero-title">
-					<span class="hero-title__row hero-title__row--one">
-						<span class="hero-title__serif">把今天</span>
-						<span class="hero-title__solid">写下来</span>
+					{t.home.heroRows.map((row, rowIndex) => (
+						<span
+							class={`hero-title__row${rowIndex === 0 ? " hero-title__row--one" : ""}`}
+						>
+							{row.parts.map((part) => (
+								<span class={part.className}>{part.text}</span>
+							))}
+						</span>
+					))}
+					<span class="hero-title__sticker" aria-hidden="true">
+						{t.home.stickerLines[0]}<br />{t.home.stickerLines[1]}
 					</span>
-					<span class="hero-title__row">
-						<span class="hero-title__block">把灵感</span>
-						<span class="hero-title__outline">留下来</span>
-					</span>
-					<span class="hero-title__sticker" aria-hidden="true">没有算法推荐<br />只有日记 ♥</span>
 				</h1>
 
 				<p class="hero__lead">
-					这里是 <strong>Happy Diary</strong>。每个人都可以创建一个自己的账号，没有信息流，没有评论，也没有需要打理的花哨栏目。
-					只有一页页亲手写下的日子：挑一段话，给它换个颜色和字体，再把它好好收进纸里。
+					{t.home.leadBeforeBrand}<strong>{t.layout.siteName}</strong>{t.home.leadAfterBrand}
 				</p>
 
 				<div class="hero__actions">
-					<a class="btn btn--primary btn--big" href="#latest">翻开日记本 <span aria-hidden="true">↓</span></a>
+					<a class="btn btn--primary btn--big" href="#latest">
+						{t.home.openDiary} <span aria-hidden="true">↓</span>
+					</a>
 					<a class="btn btn--ghost btn--big" href={writeHref}>{writeLabel} <span aria-hidden="true">✎</span></a>
 				</div>
 
 				<p class="hero__note">
-					<span>直接打字写作</span>
-					<span>调色板自由换色</span>
-					<span>注册自己的账号</span>
+					{t.home.note.map((item) => (
+						<span>{item}</span>
+					))}
 				</p>
 			</div>
 
 			<div class="hero__collage" aria-hidden="true">
-				<div class="hero__collage-mark">日记</div>
+				<div class="hero__collage-mark">{t.home.collageMark}</div>
 				<div class="shape collage-shape--star">
 					<svg viewBox="0 0 64 64" width="64" height="64" fill="none">
 						<path
@@ -101,16 +99,16 @@ const marqueeItems = [
 				<div class="memo-card">
 					<div class="memo-card__tape"></div>
 					<div class="memo-card__top">
-						<span>亲爱的日记：</span>
+						<span>{t.home.memoTop}</span>
 					</div>
-					<p class="memo-card__label">今日便签</p>
+					<p class="memo-card__label">{t.home.memoLabel}</p>
 					<p class="memo-card__quote">
-						<span class="hand">把平凡的日子</span><br />
-						<span class="hl-yellow">写成</span>
-						<span class="ink-coral">会发光的</span>
-						<span class="ink-sky">句子。</span>
+						<span class="hand">{t.home.memoLine1}</span><br />
+						<span class="hl-yellow">{t.home.memoHl}</span>
+						<span class="ink-coral">{t.home.memoCoral}</span>
+						<span class="ink-sky">{t.home.memoSky}</span>
 					</p>
-					<p class="memo-card__sign">— 写给今天的自己</p>
+					<p class="memo-card__sign">{t.home.memoSign}</p>
 					<div class="memo-card__palette">
 						<div class="memo-card__dots">
 							<span style="background:#ff6b6b"></span>
@@ -119,24 +117,26 @@ const marqueeItems = [
 							<span style="background:#ff9ff3"></span>
 							<span style="background:#1dd1a1"></span>
 						</div>
-						<small>挑个喜欢的颜色 ♥</small>
+						<small>{t.home.pickColor}</small>
 					</div>
 				</div>
 
 				<div class="mini-swatch-card">
-					<div class="mini-swatch-card__title"><span>调色板</span><span>五种颜色</span></div>
+					<div class="mini-swatch-card__title">
+						<span>{t.home.swatchTitle}</span><span>{t.home.swatchCount}</span>
+					</div>
 					<div class="mini-swatch-card__row">
 						<span></span><span></span><span></span><span></span><span></span>
 					</div>
-					<small>选中文字，给它换一种心情。</small>
+					<small>{t.home.swatchNote}</small>
 				</div>
 
 				<div class="mini-font-card">
-					<span class="mini-font-card__tag">字体样式</span>
+					<span class="mini-font-card__tag">{t.home.fontTag}</span>
 					<div class="mini-font-card__samples">
-						<span>永</span>
-						<span>永</span>
-						<span>永</span>
+						{t.home.fontSamples.map((sample) => (
+							<span>{sample}</span>
+						))}
 					</div>
 				</div>
 			</div>
@@ -145,13 +145,13 @@ const marqueeItems = [
 		<div class="marquee" aria-hidden="true">
 			<div class="marquee__track">
 				<div class="marquee__group">
-					{marqueeItems.map((item) => (
-						<span set:html={`${item} <i>✦</i>`} />
+					{t.home.marquee.map((item) => (
+						<span>{item.lead} <b>{item.accent}</b> <i>✦</i></span>
 					))}
 				</div>
 				<div class="marquee__group">
-					{marqueeItems.map((item) => (
-						<span set:html={`${item} <i>✦</i>`} />
+					{t.home.marquee.map((item) => (
+						<span>{item.lead} <b>{item.accent}</b> <i>✦</i></span>
 					))}
 				</div>
 			</div>
@@ -160,39 +160,35 @@ const marqueeItems = [
 		<section class="section" id="latest" aria-labelledby="latest-title">
 			<div class="section-head">
 				<div class="section-head__title-wrap">
-					<span class="eyebrow"><span class="eyebrow__dot"></span> 最近几页 · 刚刚写下的</span>
-					<h2 id="latest-title">最近写下的 <em>几页</em></h2>
+					<span class="eyebrow"><span class="eyebrow__dot"></span> {t.home.latestEyebrow}</span>
+					<h2 id="latest-title">
+						{t.home.latestTitleBefore}<em>{t.home.latestTitleEm}</em>{t.home.latestTitleAfter}
+					</h2>
 				</div>
-				<p class="section-head__sub">
-					每一页都是一张会呼吸的纸。点开它，看看那天发生了什么，也看看当时给句子挑了什么颜色。
-				</p>
-				<span class="section-head__meta">共 {totalCount} 页 · 按时间倒序</span>
+				<p class="section-head__sub">{t.home.latestSub}</p>
+				<span class="section-head__meta">{t.home.latestMetaPrefix}{totalCount}{t.home.latestMetaSuffix}</span>
 			</div>
 
 			{latest.length > 0 ? (
 				<div class="diary-grid">
-					{latest.map((entry) => (
-						<DiaryCard entry={entry} />
-					))}
+					{latest.map((entry) => <DiaryCard entry={entry} locale={locale} />)}
 				</div>
 			) : (
 				<div class="empty-state">
 					<div class="empty-state__face" aria-hidden="true">:)</div>
-					<h3>这本日记本正在等第一句话</h3>
-					<p>
-						{setupRequired
-							? "先初始化站长账号，随后就可以写第一篇日记了。"
-							: "注册一个自己的账号，写下第一句话吧。哪怕只是「今天天气不错」也很好。"}
-					</p>
+					<h3>{t.home.emptyTitle}</h3>
+					<p>{setupRequired ? t.home.emptyTextSetup : t.home.emptyTextGuest}</p>
 					<a class="btn btn--primary" href={setupRequired ? "/setup" : writeHref}>
-						{setupRequired ? "去初始化日记本" : writeLabel} <span aria-hidden="true">→</span>
+						{setupRequired ? t.writeLabels.setupCta : writeLabel} <span aria-hidden="true">→</span>
 					</a>
 				</div>
 			)}
 
 			{allEntries.length > 6 && (
 				<div style="display:flex;justify-content:center;margin-top:38px;">
-					<a class="btn btn--ghost btn--big" href="/diary/">翻开全部 {totalCount} 页 <span aria-hidden="true">→</span></a>
+					<a class="btn btn--ghost btn--big" href="/diary/">
+						{t.home.openAllPrefix}{totalCount}{t.home.openAllSuffix} <span aria-hidden="true">→</span>
+					</a>
 				</div>
 			)}
 		</section>
@@ -200,55 +196,36 @@ const marqueeItems = [
 		<section class="about-strip" id="about" aria-labelledby="about-strip-title">
 			<div class="about-strip__inner">
 				<div>
-					<span class="eyebrow"><span class="eyebrow__dot"></span> 这本日记怎么玩</span>
-					<h2 id="about-strip-title">一张纸，几种颜色，<br />和<em>只属于你的字</em>。</h2>
-					<p class="about-strip__lead">
-						不需要研究排版软件，也不用被模板绑住。直接在纸上写下内容，再用编辑器里的调色板，把重要的句子、喜欢的字体和今天的纸张颜色慢慢挑出来。
-					</p>
-					<a class="btn btn--primary" href={writeHref}>开始写一页 <span aria-hidden="true">→</span></a>
+					<span class="eyebrow"><span class="eyebrow__dot"></span> {t.home.aboutEyebrow}</span>
+					<h2 id="about-strip-title">
+						{t.home.aboutTitleA}<br />{t.home.aboutTitleBeforeEm}<em>{t.home.aboutTitleEm}</em>{t.home.aboutTitleAfterEm}
+					</h2>
+					<p class="about-strip__lead">{t.home.aboutLead}</p>
+					<a class="btn btn--primary" href={writeHref}>{t.home.aboutCta} <span aria-hidden="true">→</span></a>
 				</div>
 
 				<div class="about-points">
-					<div class="about-point">
-						<span class="about-point__icon" aria-hidden="true">写</span>
-						<div>
-							<strong>直接在纸上写</strong>
-							<p>只有一个正文框，直接打字；标题、列表、待办、引用、文字颜色和字体都能随手设置。</p>
+					{t.home.aboutPoints.map((point) => (
+						<div class="about-point">
+							<span class="about-point__icon" aria-hidden="true">{point.icon}</span>
+							<div>
+								<strong>{point.title}</strong>
+								<p>{point.text}</p>
+							</div>
 						</div>
-					</div>
-					<div class="about-point">
-						<span class="about-point__icon" aria-hidden="true">色</span>
-						<div>
-							<strong>调色板换色</strong>
-							<p>选中一句话换文字颜色，或者加一笔荧光标记；整张纸的底色也能换。</p>
-						</div>
-					</div>
-					<div class="about-point">
-						<span class="about-point__icon" aria-hidden="true">字</span>
-						<div>
-							<strong>字体随心挑</strong>
-							<p>衬线、等宽、手写、醒目，选中文字就能试，不喜欢可以随时清掉。</p>
-						</div>
-					</div>
-					<div class="about-point">
-						<span class="about-point__icon" aria-hidden="true">记</span>
-						<div>
-							<strong>注册就能写</strong>
-							<p>每个人都可以创建自己的账号。公开的日记会收进公共日记本，也可以设为仅自己可见。</p>
-						</div>
-					</div>
+					))}
 				</div>
 			</div>
 		</section>
 
 		<section class="cta-banner" aria-labelledby="home-cta-title">
 			<div class="cta-banner__copy">
-				<h2 id="home-cta-title">今天，也值得被写下来。</h2>
-				<p>不用等特别的日子，也不用写得完美。打开一张空白的纸，第一句话落下去，这一天就有了形状。</p>
+				<h2 id="home-cta-title">{t.home.ctaTitle}</h2>
+				<p>{t.home.ctaText}</p>
 			</div>
 			<div class="cta-banner__actions">
 				<a class="btn btn--secondary btn--big" href={writeHref}>{writeLabel} <span aria-hidden="true">→</span></a>
-				<a class="btn btn--ghost btn--big" href="/diary/">翻翻以前的日记</a>
+				<a class="btn btn--ghost btn--big" href="/diary/">{t.home.ctaSecondary}</a>
 			</div>
 		</section>
 	</div>

@@ -15,6 +15,6 @@ export const POST: APIRoute = async ({ request, url }) => {
 		const entry = await createEntry(DB, user.id, body);
 		return jsonResponse({ ok: true, entry }, 201);
 	} catch (error) {
-		return errorResponse(error);
+		return errorResponse(error, request);
 	}
 };

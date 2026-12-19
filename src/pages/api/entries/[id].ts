@@ -21,7 +21,7 @@ export const PUT: APIRoute = async ({ request, url, params }) => {
 		const entry = await updateEntry(DB, user.id, id, body);
 		return jsonResponse({ ok: true, entry });
 	} catch (error) {
-		return errorResponse(error);
+		return errorResponse(error, request);
 	}
 };
 
@@ -37,6 +37,6 @@ export const DELETE: APIRoute = async ({ request, url, params }) => {
 		if (!deleted) throw new AppError(404, "没有找到这篇日记，可能已经删除了。");
 		return jsonResponse({ ok: true });
 	} catch (error) {
-		return errorResponse(error);
+		return errorResponse(error, request);
 	}
 };

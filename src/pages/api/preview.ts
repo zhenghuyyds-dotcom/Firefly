@@ -23,6 +23,6 @@ export const POST: APIRoute = async ({ request, url }) => {
 		const html = renderMarkdown(body.content, style);
 		return jsonResponse({ ok: true, html });
 	} catch (error) {
-		return errorResponse(error);
+		return errorResponse(error, request);
 	}
 };
