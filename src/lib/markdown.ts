@@ -148,6 +148,8 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 		th: ["align"],
 		td: ["align"],
 		ol: ["start"],
+		ul: ["class"],
+		li: ["class"],
 	},
 	allowedStyles: {
 		"*": {
@@ -185,6 +187,23 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 			tagName,
 			attribs: { ...attribs, loading: "lazy", decoding: "async" },
 		}),
+		ul: (tagName, attribs) => {
+			const isTaskList = (attribs.class ?? "").split(/\s+/).includes("contains-task-list");
+			const next: Record<string, string> = isTaskList ? { class: "contains-task-list" } : {};
+			return { tagName, attribs: next };
+		},
+		li: (tagName, attribs) => {
+			const isTaskItem = (attribs.class ?? "").split(/\s+/).includes("task-list-item");
+			const next: Record<string, string> = isTaskItem ? { class: "task-list-item" } : {};
+			return { tagName, attribs: next };
+		},
+		input: (tagName, attribs) => {
+			if ((attribs.type ?? "").toLowerCase() !== "checkbox")
+				return { tagName: "span", attribs: {} };
+			const next: Record<string, string> = { type: "checkbox", disabled: "disabled" };
+			if (attribs.checked !== undefined) next.checked = "checked";
+			return { tagName, attribs: next };
+		},
 	},
 };
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { renderMarkdown } from "../src/lib/markdown";
+import { renderMarkdown, sanitizeRichHtml } from "../src/lib/markdown";
 import { normalizeStyleRules } from "../src/lib/style-rules";
 
 const markdown = [
@@ -53,4 +53,29 @@ assert.doesNotMatch(html, /<script/i);
 assert.doesNotMatch(html, /onerror|javascript:/i);
 assert.match(html, /rel="noopener noreferrer nofollow"/);
 assert.match(html, /type="checkbox"/);
+
+const richHtml = sanitizeRichHtml(
+  [
+    '<ul class="evil contains-task-list">',
+    '<li class="task-list-item evil">',
+    '<input type="checkbox" checked="" disabled="disabled" onclick="alert(1)">',
+    '<span style="font-family:\'Kaiti SC\', STKaiti, KaiTi, \'LXGW WenKai\', cursive;color:#10b981">写日记</span>',
+    "</li>",
+    '<li class="task-list-item"><input type="checkbox" onfocus="alert(1)"> 散步</li>',
+    "</ul>",
+    '<p><input type="text" value="不要保留"><input type="CHECKBOX" checked="false"> 大写类型</p>',
+    '<p><span style="font-family:url(javascript:alert(1));color:#ff00ff">危险样式</span></p>',
+    '<script>alert(2)</script><a href="javascript:alert(3)">危险链接</a>',
+  ].join(""),
+);
+console.log("\n" + richHtml);
+assert.match(richHtml, /<ul class="contains-task-list">/);
+assert.doesNotMatch(richHtml, /class="[^"]*evil/);
+assert.equal((richHtml.match(/<li class="task-list-item">/g) ?? []).length, 2);
+assert.match(richHtml, /<input type="checkbox" disabled="disabled" checked="checked" \/>/);
+assert.match(richHtml, /<input type="checkbox" disabled="disabled" \/>/);
+assert.equal((richHtml.match(/<input type="checkbox"/g) ?? []).length, 3);
+assert.match(richHtml, /font-family:'Kaiti SC'[^"]*color:#10b981/);
+assert.doesNotMatch(richHtml, /type="text"|value="不要保留"|javascript:|onclick|onfocus|onerror|<script|url\(/i);
+assert.doesNotMatch(richHtml, /style="[^"]*font-family:url/);
 console.log("\nOK");

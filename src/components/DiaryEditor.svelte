@@ -2,6 +2,9 @@
 import { onMount, tick, untrack } from "svelte";
 import { countWords, formatDateTime } from "@/lib/format";
 import {
+	FONT_FAMILY_CSS,
+	FONT_STYLES,
+	type FontStyleValue,
 	HIGHLIGHT_COLORS,
 	INK_COLORS,
 	isDarkColor,
@@ -20,8 +23,9 @@ type EditorEntry = {
 	updated_at: string;
 };
 type SaveMessage = { kind: "success" | "error" | "info"; text: string };
-type PaletteKind = "none" | "ink" | "highlight";
+type PaletteKind = "none" | "ink" | "highlight" | "font";
 type BlockTag = "H1" | "H2" | "H3" | "P";
+const SAFE_FONT_FAMILY_RE = /^[A-Za-z0-9\s,'"-]+$/;
 
 let {
 	entry = null,
@@ -54,6 +58,7 @@ let savedSnapshot = $state(
 );
 let saving = $state(false);
 let saveMessage = $state<SaveMessage | null>(null);
+let editorReady = $state(false);
 
 let editorEl = $state<HTMLDivElement>();
 let toolbarEl = $state<HTMLDivElement>();
@@ -70,6 +75,7 @@ let formatState = $state({
 	underline: false,
 	strike: false,
 	block: "P" as BlockTag | string,
+	task: false,
 });
 
 let savedRange: Range | null = null;
@@ -99,6 +105,15 @@ function colorToHex(value: string): string | null {
 
 function normalizeEditorHtml(root: HTMLElement): string {
 	const clone = root.cloneNode(true) as HTMLElement;
+	clone.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((input) => {
+		if (input.checked) input.setAttribute("checked", "");
+		else input.removeAttribute("checked");
+		input.removeAttribute("disabled");
+		input.removeAttribute("contenteditable");
+	});
+	clone.querySelectorAll("[class]").forEach((element) => {
+		if (!element.getAttribute("class")?.trim()) element.removeAttribute("class");
+	});
 	clone.querySelectorAll<HTMLElement>("[style]").forEach((element) => {
 		const parts: string[] = [];
 		const color = colorToHex(element.style.color);
@@ -106,7 +121,7 @@ function normalizeEditorHtml(root: HTMLElement): string {
 		const background = colorToHex(element.style.backgroundColor);
 		if (background) parts.push(`background-color:${background}`);
 		const fontFamily = element.style.fontFamily.trim();
-		if (fontFamily) parts.push(`font-family:${fontFamily}`);
+		if (fontFamily && SAFE_FONT_FAMILY_RE.test(fontFamily)) parts.push(`font-family:${fontFamily}`);
 		const fontWeight = element.style.fontWeight.trim();
 		if (fontWeight) parts.push(`font-weight:${fontWeight}`);
 		const fontStyle = element.style.fontStyle.trim();
@@ -119,9 +134,21 @@ function normalizeEditorHtml(root: HTMLElement): string {
 	return clone.innerHTML.trim();
 }
 
+function prepareEditorInputs(root: HTMLElement): void {
+	root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((input) => {
+		input.disabled = false;
+		input.removeAttribute("disabled");
+		if (input.checked) input.setAttribute("checked", "");
+		else input.removeAttribute("checked");
+	});
+}
+
 function readEditorText(): string {
 	if (!editorEl) return "";
-	return (editorEl.innerText || "").replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trimEnd();
+	return (editorEl.innerText || "")
+		.replace(/\u00a0/g, " ")
+		.replace(/\n{3,}/g, "\n\n")
+		.trimEnd();
 }
 
 function readEditorHtml(): string {
@@ -133,6 +160,10 @@ function readEditorHtml(): string {
 
 function refreshFromEditor(): void {
 	if (!editorEl) return;
+	editorEl.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((input) => {
+		if (input.checked) input.setAttribute("checked", "");
+		else input.removeAttribute("checked");
+	});
 	plainText = readEditorText();
 	contentHtml = readEditorHtml();
 	editorEl.dataset.empty = plainText.trim() ? "false" : "true";
@@ -154,6 +185,22 @@ function currentBlockTag(): string {
 	return "P";
 }
 
+function closestTaskItem(start: Node | null): HTMLLIElement | null {
+	if (!editorEl) return null;
+	let node = start;
+	while (node && node !== editorEl) {
+		if (
+			node.nodeType === Node.ELEMENT_NODE &&
+			(node as HTMLElement).tagName === "LI" &&
+			(node as HTMLElement).classList.contains("task-list-item")
+		) {
+			return node as HTMLLIElement;
+		}
+		node = node.parentNode;
+	}
+	return null;
+}
+
 function updateFormatState(): void {
 	let block = "P";
 	try {
@@ -162,15 +209,29 @@ function updateFormatState(): void {
 		block = "P";
 	}
 	try {
+		const selection = window.getSelection();
+		const task = Boolean(
+			selection && selection.rangeCount > 0
+				? closestTaskItem(selection.getRangeAt(0).startContainer)
+				: false,
+		);
 		formatState = {
 			bold: document.queryCommandState("bold"),
 			italic: document.queryCommandState("italic"),
 			underline: document.queryCommandState("underline"),
 			strike: document.queryCommandState("strikeThrough"),
 			block,
+			task,
 		};
 	} catch {
-		formatState = { bold: false, italic: false, underline: false, strike: false, block };
+		formatState = {
+			bold: false,
+			italic: false,
+			underline: false,
+			strike: false,
+			block,
+			task: false,
+		};
 	}
 }
 
@@ -250,8 +311,7 @@ function handleSelectionChange(): void {
 	if (withinEditor) {
 		if (toolbarVisible) activePalette = "none";
 		scheduleToolbarUpdate();
-	}
-	else if (toolbarVisible) toolbarVisible = false;
+	} else if (toolbarVisible) toolbarVisible = false;
 }
 
 function restoreSelection(): boolean {
@@ -303,6 +363,16 @@ function applyColor(value: string, kind: "ink" | "highlight"): void {
 	afterFormat();
 }
 
+function applyFont(value: FontStyleValue): void {
+	const family = FONT_FAMILY_CSS[value];
+	if (!family || !restoreSelection()) return;
+	document.execCommand("styleWithCSS", false, true);
+	document.execCommand("fontName", false, family);
+	document.execCommand("styleWithCSS", false, false);
+	activePalette = "none";
+	afterFormat();
+}
+
 function clearFormatting(): void {
 	if (!restoreSelection()) return;
 	document.execCommand("removeFormat");
@@ -312,6 +382,142 @@ function clearFormatting(): void {
 	}
 	activePalette = "none";
 	afterFormat();
+}
+
+function placeCaretAtEnd(node: Node): void {
+	if (!editorEl) return;
+	editorEl.focus({ preventScroll: true });
+	const selection = window.getSelection();
+	if (!selection) return;
+	const range = document.createRange();
+	range.selectNodeContents(node);
+	range.collapse(false);
+	selection.removeAllRanges();
+	selection.addRange(range);
+	savedRange = range.cloneRange();
+}
+
+function toggleTaskList(): void {
+	if (!restoreSelection() || !editorEl) return;
+	const selection = window.getSelection();
+	if (!selection || selection.rangeCount === 0) return;
+	const range = selection.getRangeAt(0);
+	const existing = closestTaskItem(range.startContainer);
+	if (existing) {
+		const checkbox = existing.querySelector(':scope > input[type="checkbox"]');
+		checkbox?.remove();
+		existing.classList.remove("task-list-item");
+		if (!existing.className.trim()) existing.removeAttribute("class");
+		const list = existing.parentElement;
+		if (list && !list.querySelector("li.task-list-item")) {
+			list.classList.remove("contains-task-list");
+			if (!list.className.trim()) list.removeAttribute("class");
+		}
+		afterFormat();
+		return;
+	}
+	// Existing bullet/number item: turn it into a task item in place.
+	let li: HTMLLIElement | null = null;
+	let node: Node | null = range.startContainer;
+	while (node && node !== editorEl) {
+		if (node.nodeType === Node.ELEMENT_NODE && (node as HTMLElement).tagName === "LI") {
+			li = node as HTMLLIElement;
+			break;
+		}
+		node = node.parentNode;
+	}
+	if (li && li.parentElement) {
+		li.classList.add("task-list-item");
+		li.parentElement.classList.add("contains-task-list");
+		const checkbox = document.createElement("input");
+		checkbox.type = "checkbox";
+		checkbox.removeAttribute("disabled");
+		li.prepend(checkbox, " ");
+		placeCaretAtEnd(li);
+		afterFormat();
+		return;
+	}
+	// Otherwise turn the current paragraph/heading into a one-item task list.
+	const blocks = ["P", "DIV", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE"];
+	let top: Node | null = range.startContainer;
+	while (top && top.parentNode && top.parentNode !== editorEl) top = top.parentNode;
+	const block =
+		top && top.nodeType === Node.ELEMENT_NODE && blocks.includes((top as HTMLElement).tagName)
+			? (top as HTMLElement)
+			: null;
+	const bareText = top && top.nodeType === Node.TEXT_NODE ? (top as Text) : null;
+	const content = block ? block.innerHTML.trim() : "";
+	const list = document.createElement("ul");
+	list.className = "contains-task-list";
+	const item = document.createElement("li");
+	item.className = "task-list-item";
+	const checkbox = document.createElement("input");
+	checkbox.type = "checkbox";
+	checkbox.removeAttribute("disabled");
+	const span = document.createElement("span");
+	if (bareText) span.textContent = bareText.textContent || "";
+	else span.innerHTML = content || "<br>";
+	item.append(checkbox, " ", span);
+	list.append(item);
+	if (block && block.parentNode) block.replaceWith(list);
+	else if (bareText && bareText.parentNode) bareText.replaceWith(list);
+	else editorEl.append(list);
+	placeCaretAtEnd(span);
+	afterFormat();
+}
+
+function handleEditorKeydown(event: KeyboardEvent): void {
+	if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+	const target = event.target as HTMLElement | null;
+	if (target instanceof HTMLInputElement && target.type === "checkbox") return;
+	const selection = window.getSelection();
+	if (!selection || !selection.isCollapsed || selection.rangeCount === 0) return;
+	const taskItem = closestTaskItem(selection.anchorNode);
+	if (!taskItem) return;
+	event.preventDefault();
+	const isEmpty = !(taskItem.textContent || "").replace(/\u200b/g, " ").trim();
+	if (isEmpty) {
+		// Enter on an empty task exits the checklist and starts a paragraph.
+		const paragraph = document.createElement("p");
+		paragraph.innerHTML = "<br>";
+		const list = taskItem.parentElement;
+		if (list && (list.tagName === "UL" || list.tagName === "OL")) {
+			if (list.children.length > 1) {
+				taskItem.remove();
+				if (!list.querySelector("li.task-list-item")) {
+					list.classList.remove("contains-task-list");
+					if (!list.className.trim()) list.removeAttribute("class");
+				}
+				list.after(paragraph);
+			} else {
+				list.replaceWith(paragraph);
+			}
+		} else {
+			taskItem.replaceWith(paragraph);
+		}
+		placeCaretAtEnd(paragraph);
+	} else {
+		const nextItem = document.createElement("li");
+		nextItem.className = "task-list-item";
+		const checkbox = document.createElement("input");
+		checkbox.type = "checkbox";
+		checkbox.removeAttribute("disabled");
+		nextItem.append(checkbox, " ");
+		taskItem.after(nextItem);
+		placeCaretAtEnd(nextItem);
+	}
+	afterFormat();
+}
+
+function handleEditorClick(event: MouseEvent): void {
+	const target = event.target as HTMLElement | null;
+	if (target instanceof HTMLInputElement && target.type === "checkbox") {
+		event.stopPropagation();
+		if (target.checked) target.setAttribute("checked", "");
+		else target.removeAttribute("checked");
+		refreshFromEditor();
+		scheduleToolbarUpdate();
+	}
 }
 
 function togglePalette(kind: Exclude<PaletteKind, "none">): void {
@@ -394,6 +600,7 @@ async function save(): Promise<void> {
 		lastSavedAt = saved.updated_at;
 		if (editorEl) {
 			editorEl.innerHTML = saved.content;
+			prepareEditorInputs(editorEl);
 			refreshFromEditor();
 		}
 		savedSnapshot = makeSnapshot(contentHtml, saved.title, saved.paper_color, saved.status);
@@ -445,11 +652,13 @@ onMount(() => {
 	} catch {}
 	if (editorEl) {
 		editorEl.innerHTML = initial.html;
+		prepareEditorInputs(editorEl);
 		refreshFromEditor();
 		if (savedId) {
 			savedSnapshot = makeSnapshot(contentHtml, title, paperColor, status);
 		}
 	}
+	editorReady = true;
 	document.addEventListener("selectionchange", handleSelectionChange);
 	window.addEventListener("scroll", handleViewportChange, true);
 	window.addEventListener("resize", handleViewportChange);
@@ -556,7 +765,7 @@ onMount(() => {
 			<div
 				bind:this={editorEl}
 				class="rich-editor prose"
-				contenteditable="true"
+				contenteditable={editorReady ? "true" : "false"}
 				role="textbox"
 				aria-multiline="true"
 				aria-label="日记正文"
@@ -565,6 +774,8 @@ onMount(() => {
 				data-placeholder="开始写今天的日记……选中文字可以设置标题、加粗、颜色等样式。"
 				oninput={handleEditorInput}
 				onpaste={handlePaste}
+				onkeydown={handleEditorKeydown}
+				onclick={handleEditorClick}
 			></div>
 			<div class="write-footer">
 				<span>✎ 直接打字，写完点保存</span>
@@ -663,6 +874,15 @@ onMount(() => {
 					aria-expanded={activePalette === "highlight"}
 					onclick={() => togglePalette("highlight")}>背景</button
 				>
+				<button
+					type="button"
+					class="tool-btn tool-btn--text"
+					class:tool-btn--active={activePalette === "font"}
+					title="字体格式"
+					aria-label="字体格式"
+					aria-expanded={activePalette === "font"}
+					onclick={() => togglePalette("font")}>字体</button
+				>
 				<span class="selection-toolbar__divider" aria-hidden="true"></span>
 				<button
 					type="button"
@@ -686,6 +906,15 @@ onMount(() => {
 					title="有序列表"
 					aria-label="有序列表"
 					onclick={() => runCommand("insertOrderedList")}>有序</button
+				>
+				<button
+					type="button"
+					class="tool-btn tool-btn--text"
+					class:tool-btn--active={formatState.task}
+					title="任务清单"
+					aria-label="任务清单"
+					aria-pressed={formatState.task}
+					onclick={toggleTaskList}>任务</button
 				>
 				<button
 					type="button"
@@ -742,6 +971,22 @@ onMount(() => {
 						class="tool-btn tool-btn--text"
 						onclick={() => applyColor(customHighlightHex, "highlight")}>应用</button
 					>
+				</div>
+			{:else if activePalette === "font"}
+				<div class="selection-toolbar__palette">
+					{#each FONT_STYLES as style (style.value)}
+						<button
+							type="button"
+							class="tool-font-btn"
+							style={`font-family:${FONT_FAMILY_CSS[style.value]}`}
+							title={`字体格式：${style.name}`}
+							aria-label={`字体格式：${style.name}`}
+							onclick={() => applyFont(style.value)}
+						>
+							<span>{style.sample}</span>
+							<small>{style.name}</small>
+						</button>
+					{/each}
 				</div>
 			{/if}
 		</div>

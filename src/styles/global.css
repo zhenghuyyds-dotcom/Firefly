@@ -4386,7 +4386,7 @@ kbd {
 	display: flex;
 	flex-direction: column;
 	gap: 7px;
-	max-width: min(760px, calc(100vw - 20px));
+	max-width: min(880px, calc(100vw - 20px));
 	padding: 7px 8px;
 	background: #fffdf5;
 	color: var(--ink);
@@ -4497,6 +4497,47 @@ kbd {
 	background: #fff;
 	border: 2px solid var(--ink);
 	border-radius: 6px;
+	cursor: pointer;
+}
+
+.tool-font-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 30px;
+	padding: 0 10px;
+	background: #fff;
+	color: var(--ink);
+	border: 2px solid var(--ink);
+	border-radius: 6px;
+	box-shadow: 1.5px 1.5px 0 rgba(17, 17, 17, 0.2);
+	font-size: 0.95rem;
+	font-weight: 700;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.tool-font-btn small {
+	font-family: var(--font-sans);
+	font-size: 0.66rem;
+	font-weight: 700;
+	color: var(--muted);
+}
+
+.tool-font-btn:hover {
+	background: var(--acid);
+	color: #111111;
+}
+
+.tool-font-btn:hover small {
+	color: rgba(17, 17, 17, 0.72);
+}
+
+.rich-editor li.task-list-item {
+	list-style: none;
+}
+
+.rich-editor li.task-list-item input[type="checkbox"] {
 	cursor: pointer;
 }
 
@@ -5031,6 +5072,26 @@ html[data-theme="dark"] .tool-btn--active:hover {
 html[data-theme="dark"] .tool-color-input {
 	background: #1b1a17;
 	border-color: var(--ink);
+}
+
+html[data-theme="dark"] .tool-font-btn {
+	background: #1b1a17;
+	color: var(--ink);
+	border-color: var(--ink);
+	box-shadow: 1.5px 1.5px 0 rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="dark"] .tool-font-btn small {
+	color: var(--muted);
+}
+
+html[data-theme="dark"] .tool-font-btn:hover {
+	background: var(--acid);
+	color: #111111;
+}
+
+html[data-theme="dark"] .tool-font-btn:hover small {
+	color: rgba(17, 17, 17, 0.72);
 }
 
 html[data-theme="dark"] .paper-frame {
