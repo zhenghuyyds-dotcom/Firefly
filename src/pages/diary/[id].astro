@@ -67,7 +67,6 @@ const styleCount = entry
 			<div class="diary-page__top">
 				<div class="diary-page__top-meta">
 					<a class="btn btn--small btn--ghost" href="/diary/">← 全部日记</a>
-					<span>PAGE {String(Math.max(entryIndex, 0) + 1).padStart(2, "0")} / {String(allEntries.length).padStart(2, "0")}</span>
 					<span>·</span>
 					<span>{formatDate(entry.published_at, "long")}</span>
 				</div>

@@ -5,10 +5,9 @@ import { isDarkColor } from "@/lib/palette";
 
 interface Props {
 	entry: Entry;
-	index: number;
 }
 
-const { entry, index } = Astro.props;
+const { entry } = Astro.props;
 const dark = isDarkColor(entry.paper_color);
 const authorName = entry.author_name ?? "匿名";
 const paperStyle = [
@@ -39,7 +38,6 @@ for (const color of [
 	<span class="diary-card__tape" aria-hidden="true"></span>
 	<div class="diary-card__paper">
 		<div class="diary-card__meta">
-			<span class="diary-card__no">PAGE {String(index + 1).padStart(2, "0")}</span>
 			<span>{authorName} · {formatDate(entry.published_at, "short")}</span>
 		</div>
 		<h3 class="diary-card__title">{entry.title}</h3>

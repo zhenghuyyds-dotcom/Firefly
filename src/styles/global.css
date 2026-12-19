@@ -810,11 +810,6 @@ kbd {
 	border-bottom: 2px dashed rgba(17, 17, 17, 0.28);
 }
 
-.memo-card__top span:last-child {
-	color: var(--muted);
-	letter-spacing: 0.02em;
-}
-
 .memo-card__label {
 	margin: 20px 0 8px;
 	font-family: var(--font-mono);

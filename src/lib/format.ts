@@ -39,10 +39,10 @@ export function formatDateParts(iso: string): {
 }
 
 export function formatDate(iso: string, style: "long" | "short" | "numeric" = "long"): string {
-	const { year, month, day } = formatDateParts(iso);
-	if (style === "numeric") return `${year}.${month}.${day}`;
+	const { month, day } = formatDateParts(iso);
+	if (style === "numeric") return `${month}.${day}`;
 	if (style === "short") return `${Number(month)} 月 ${Number(day)} 日`;
-	return `${year} 年 ${Number(month)} 月 ${Number(day)} 日`;
+	return `${Number(month)} 月 ${Number(day)} 日`;
 }
 
 export function formatTime(iso: string): string {

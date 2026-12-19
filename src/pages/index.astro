@@ -42,7 +42,6 @@ const marqueeItems = [
 						<span class="eyebrow__dot"></span>
 						PUBLIC DIARY · 每个人的日记本
 					</span>
-					<span class="hero__issue">ISSUE {String(totalCount).padStart(2, "0")} · {new Date().getFullYear()}</span>
 				</div>
 
 				<h1 class="hero-title" id="hero-title">
@@ -99,14 +98,12 @@ const marqueeItems = [
 							stroke-linecap="round"></path>
 					</svg>
 				</div>
-				<div class="shape collage-shape--pill">EST. 20050621</div>
 				<div class="shape collage-shape--bars"><span></span><span></span><span></span></div>
 
 				<div class="memo-card">
 					<div class="memo-card__tape"></div>
 					<div class="memo-card__top">
 						<span>Dear diary,</span>
-						<span>VOL. {String(totalCount).padStart(2, "0")}</span>
 					</div>
 					<p class="memo-card__label">TODAY'S NOTE</p>
 					<p class="memo-card__quote">
@@ -176,8 +173,8 @@ const marqueeItems = [
 
 			{latest.length > 0 ? (
 				<div class="diary-grid">
-					{latest.map((entry, index) => (
-						<DiaryCard entry={entry} index={index} />
+					{latest.map((entry) => (
+						<DiaryCard entry={entry} />
 					))}
 				</div>
 			) : (

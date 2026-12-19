@@ -23,7 +23,6 @@ const siteName = "Happy Diary";
 const fullTitle = title.includes(siteName) ? title : `${title} · ${siteName}`;
 const site = Astro.site ?? new URL("https://20050621.xyz");
 const canonical = new URL(Astro.url.pathname, site).href;
-const year = new Date().getFullYear();
 ---
 
 <!doctype html>
@@ -70,7 +69,7 @@ const year = new Date().getFullYear();
 					<span class="site-brand__stamp" aria-hidden="true">H</span>
 					<span class="site-brand__name">
 						Happy Diary
-						<small>20050621.XYZ · 每个人的日记本</small>
+						<small>每个人的日记本</small>
 					</span>
 				</a>
 
@@ -133,7 +132,7 @@ const year = new Date().getFullYear();
 				</nav>
 			</div>
 			<div class="site-footer__bottom">
-				<span>© {year} Happy Diary · 20050621.xyz</span>
+				<span>© Happy Diary</span>
 				<span>WRITE IT DOWN. KEEP IT WEIRD.</span>
 			</div>
 		</footer>

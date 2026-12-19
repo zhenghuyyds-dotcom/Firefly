@@ -31,10 +31,6 @@ const [user, entries, totalCount, setupRequired] = await Promise.all([
 					这里按时间倒序放着所有人公开的日记。每张卡片都是一页纸，点开就能读到那天的原文、作者，以及当时为句子挑的颜色。
 				</p>
 			</div>
-			<div class="page-hero__stamp" aria-label={`共 ${totalCount} 页公开日记`}>
-				<strong>{String(totalCount).padStart(2, "0")}</strong>
-				<span>PUBLIC PAGES</span>
-			</div>
 		</div>
 		<div class="page-hero__line"></div>
 	</section>
@@ -48,8 +44,8 @@ const [user, entries, totalCount, setupRequired] = await Promise.all([
 	<section class="section section--tight" aria-label="公开日记列表">
 		{entries.length > 0 ? (
 			<div class="diary-grid">
-				{entries.map((entry, index) => (
-					<DiaryCard entry={entry} index={index} />
+				{entries.map((entry) => (
+					<DiaryCard entry={entry} />
 				))}
 			</div>
 		) : (
