@@ -5,7 +5,7 @@ import { getSessionUser } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { getEntryByPublicId, listPublicEntries } from "@/lib/entries";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { renderMarkdown } from "@/lib/markdown";
+import { renderMarkdown, sanitizeRichHtml } from "@/lib/markdown";
 import { isDarkColor } from "@/lib/palette";
 
 const { DB } = getRuntimeEnv();
@@ -35,7 +35,24 @@ const paperStyle = entry
 		].join(";")
 	: "";
 
-const html = entry ? renderMarkdown(entry.content, entry.style) : "";
+const html = entry
+	? entry.content_format === "html"
+		? sanitizeRichHtml(entry.content)
+		: renderMarkdown(entry.content, entry.style)
+	: "";
+// When the first line of the rich text is itself an H1 equal to the auto title,
+// don't show the same heading twice on the public page.
+const leadH1Match = html.match(/^\s*<h1[^>]*>([\s\S]*?)<\/h1>/i);
+const leadH1Text = leadH1Match
+	? leadH1Match[1]
+			.replace(/<[^>]+>/g, "")
+			.replace(/&nbsp;/gi, " ")
+			.replace(/&amp;/gi, "&")
+			.replace(/&lt;/gi, "<")
+			.replace(/&gt;/gi, ">")
+			.trim()
+	: "";
+const hideArticleTitle = Boolean(entry && leadH1Text && leadH1Text === entry.title.trim());
 const authorName = entry?.author_name ?? "匿名";
 const isOwner = Boolean(entry && user && entry.user_id === user.id);
 const diaryPath = entry ? `/diary/${entry.public_id}` : "/diary/";
@@ -102,7 +119,7 @@ const styleCount = entry
 								<span>{entry.word_count} 字</span>
 								<span>纸张 {entry.paper_color.toUpperCase()}</span>
 							</div>
-							<h1 class="diary-article__title">{entry.title}</h1>
+							{!hideArticleTitle && <h1 class="diary-article__title">{entry.title}</h1>}
 							<div class="diary-article__dates">
 								<span>写于 {formatDateTime(entry.created_at)}</span>
 								{entry.updated_at !== entry.created_at && <span>最后修改于 {formatDateTime(entry.updated_at)}</span>}
@@ -122,7 +139,9 @@ const styleCount = entry
 				<p class="diary-page__hint">
 					{styleCount > 0
 						? `这一页用了 ${styleCount} 处自定义样式：文字颜色、荧光标记和字体都来自编辑时的调色板。`
-						: "这一页保留了纸张本来的样子。"}
+						: entry.content_format === "html"
+							? "这一页的标题、字色和标记都保存在正文里。"
+							: "这一页保留了纸张本来的样子。"}
 					{isOwner ? "你可以在自己的私密日记里继续编辑它。" : "注册账号后，也可以写下属于自己的日记。"}
 				</p>
 				<nav class="diary-page__nav" aria-label="相邻日记">

@@ -96,6 +96,7 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 		"h5",
 		"h6",
 		"p",
+		"div",
 		"br",
 		"hr",
 		"blockquote",
@@ -108,6 +109,7 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 		"i",
 		"del",
 		"s",
+		"strike",
 		"u",
 		"mark",
 		"code",
@@ -152,6 +154,9 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 			color: [/^#[0-9a-f]{6}$/i],
 			"background-color": [/^#[0-9a-f]{6}$/i],
 			"font-family": [/^[A-Za-z0-9\s,'"-]+$/],
+			"font-weight": [/^(normal|bold|bolder|lighter|[1-9]00)$/],
+			"font-style": [/^(normal|italic|oblique)$/],
+			"text-decoration": [/^(none|underline|line-through)$/],
 		},
 	},
 	allowedSchemes: ["http", "https", "mailto"],
@@ -206,4 +211,11 @@ export function renderMarkdown(
 		.processSync(source);
 
 	return sanitizeHtml(String(file), sanitizeOptions);
+}
+
+/** Sanitize HTML coming from the single-box rich text editor. */
+export function sanitizeRichHtml(html: string): string {
+	const source = typeof html === "string" ? html : "";
+	if (!source.trim()) return "";
+	return sanitizeHtml(source, sanitizeOptions);
 }

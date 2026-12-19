@@ -1,10 +1,19 @@
-import { countWords, makeExcerpt, makePublicId } from "./format";
+import {
+	countPlainText,
+	countWords,
+	excerptFromText,
+	makeExcerpt,
+	makePublicId,
+	plainTextFromHtml,
+	plainTextFromMarkdown,
+} from "./format";
 import { AppError } from "./http";
 import { normalizePaperColor } from "./palette";
 import { SAMPLE_ENTRIES } from "./sample";
 import { type CleanStyleRules, normalizeStyleRules } from "./style-rules";
 
 export type EntryStatus = "published" | "private";
+export type EntryContentFormat = "markdown" | "html";
 
 export type Entry = {
 	id: number;
@@ -13,6 +22,7 @@ export type Entry = {
 	public_id: string;
 	title: string;
 	content: string;
+	content_format: EntryContentFormat;
 	excerpt: string;
 	word_count: number;
 	paper_color: string;
@@ -30,6 +40,7 @@ type EntryRow = {
 	public_id: string;
 	title: string;
 	content: string;
+	content_format?: string | null;
 	excerpt: string;
 	word_count: number | string;
 	paper_color: string;
@@ -60,6 +71,7 @@ function rowToEntry(row: EntryRow): Entry {
 		public_id: row.public_id,
 		title: row.title,
 		content: row.content,
+		content_format: row.content_format === "html" ? "html" : "markdown",
 		excerpt: row.excerpt,
 		word_count: Number(row.word_count),
 		paper_color: normalizePaperColor(row.paper_color),
@@ -151,6 +163,7 @@ export async function getOwnedEntry(
 type EntryFields = {
 	title: string;
 	content: string;
+	content_format: EntryContentFormat;
 	paper_color: string;
 	status: EntryStatus;
 	style: CleanStyleRules;
@@ -168,6 +181,15 @@ export function validateEntryFields(input: Record<string, unknown>, fallback?: E
 	if (typeof rawContent !== "string") throw new AppError(400, "日记内容格式不正确。");
 	if (rawContent.length > MAX_CONTENT_LENGTH) {
 		throw new AppError(413, `日记内容太长了，最多 ${MAX_CONTENT_LENGTH} 个字。`);
+	}
+
+	const rawFormat =
+		input.content_format === undefined && fallback ? fallback.content_format : input.content_format;
+	let content_format: EntryContentFormat = "markdown";
+	if (rawFormat === "html" || rawFormat === "markdown") {
+		content_format = rawFormat;
+	} else if (rawFormat !== undefined) {
+		throw new AppError(400, "日记格式不正确。");
 	}
 
 	const rawStatus = input.status === undefined && fallback ? fallback.status : input.status;
@@ -195,7 +217,7 @@ export function validateEntryFields(input: Record<string, unknown>, fallback?: E
 		style = { textColors: [], highlights: [], fontStyles: [] };
 	}
 
-	return { title, content: rawContent, paper_color, status, style };
+	return { title, content: rawContent, content_format, paper_color, status, style };
 }
 
 export async function createEntry(
@@ -206,20 +228,25 @@ export async function createEntry(
 	const fields = validateEntryFields(input);
 	const now = new Date().toISOString();
 	const publicId = makePublicId();
-	const excerpt = makeExcerpt(fields.content);
-	const wordCount = countWords(fields.content);
+	const plainText =
+		fields.content_format === "html"
+			? plainTextFromHtml(fields.content)
+			: plainTextFromMarkdown(fields.content);
+	const excerpt = excerptFromText(plainText);
+	const wordCount = countPlainText(plainText);
 
 	await db
 		.prepare(
 			`INSERT INTO entries
-       (user_id, public_id, title, content, excerpt, word_count, paper_color, style_json, status, created_at, updated_at, published_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (user_id, public_id, title, content, content_format, excerpt, word_count, paper_color, style_json, status, created_at, updated_at, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		)
 		.bind(
 			userId,
 			publicId,
 			fields.title,
 			fields.content,
+			fields.content_format,
 			excerpt,
 			wordCount,
 			fields.paper_color,
@@ -246,18 +273,23 @@ export async function updateEntry(
 	if (!existing) throw new AppError(404, "没有找到这篇日记。");
 	const fields = validateEntryFields(input, existing);
 	const now = new Date().toISOString();
-	const excerpt = makeExcerpt(fields.content);
-	const wordCount = countWords(fields.content);
+	const plainText =
+		fields.content_format === "html"
+			? plainTextFromHtml(fields.content)
+			: plainTextFromMarkdown(fields.content);
+	const excerpt = excerptFromText(plainText);
+	const wordCount = countPlainText(plainText);
 
 	await db
 		.prepare(
 			`UPDATE entries
-       SET title = ?, content = ?, excerpt = ?, word_count = ?, paper_color = ?, style_json = ?, status = ?, updated_at = ?
+       SET title = ?, content = ?, content_format = ?, excerpt = ?, word_count = ?, paper_color = ?, style_json = ?, status = ?, updated_at = ?
        WHERE public_id = ? AND user_id = ?`,
 		)
 		.bind(
 			fields.title,
 			fields.content,
+			fields.content_format,
 			excerpt,
 			wordCount,
 			fields.paper_color,

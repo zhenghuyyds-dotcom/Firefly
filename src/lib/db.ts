@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS entries (
   public_id TEXT NOT NULL UNIQUE,
   title TEXT NOT NULL,
   content TEXT NOT NULL DEFAULT '',
+  content_format TEXT NOT NULL DEFAULT 'markdown',
   excerpt TEXT NOT NULL DEFAULT '',
   word_count INTEGER NOT NULL DEFAULT 0,
   paper_color TEXT NOT NULL DEFAULT '#fffdf5',
@@ -135,11 +136,27 @@ async function rebuildUsersTable(db: D1Database): Promise<void> {
 	throw new Error("用户表升级尚未完成，请稍后再试。");
 }
 
+async function ensureEntriesContentFormat(db: D1Database): Promise<void> {
+	const columns = await db
+		.prepare("SELECT name FROM pragma_table_info('entries')")
+		.all<{ name: string }>();
+	if ((columns.results ?? []).some((column) => column.name === "content_format")) return;
+	try {
+		await db
+			.prepare("ALTER TABLE entries ADD COLUMN content_format TEXT NOT NULL DEFAULT 'markdown'")
+			.run();
+	} catch (error) {
+		// Another isolate may have added the column between the check and the ALTER.
+		if (!/duplicate column name/i.test(String(error))) throw error;
+	}
+}
+
 export async function ensureSchema(db: D1Database): Promise<void> {
 	if (!schemaPromise) {
 		schemaPromise = db
 			.batch(SCHEMA_STATEMENTS.map((statement) => db.prepare(statement)))
 			.then(() => rebuildUsersTable(db))
+			.then(() => ensureEntriesContentFormat(db))
 			.then(() => undefined)
 			.catch((error: unknown) => {
 				schemaPromise = null;

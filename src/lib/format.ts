@@ -78,19 +78,44 @@ export function plainTextFromMarkdown(markdown: string): string {
 		.trim();
 }
 
-export function makeExcerpt(markdown: string, maxLength = 96): string {
-	const text = plainTextFromMarkdown(markdown);
-	if (text.length <= maxLength) return text;
-	return `${text.slice(0, maxLength).trimEnd()}…`;
+export function plainTextFromHtml(html: string): string {
+	return html
+		.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+		.replace(/<br\s*\/?>/gi, "\n")
+		.replace(/<\/(p|div|h[1-6]|li|blockquote|tr|pre)>/gi, " ")
+		.replace(/<[^>]+>/g, " ")
+		.replace(/&nbsp;/gi, " ")
+		.replace(/&amp;/gi, "&")
+		.replace(/&lt;/gi, "<")
+		.replace(/&gt;/gi, ">")
+		.replace(/&quot;/gi, '"')
+		.replace(/&#39;/gi, "'")
+		.replace(/[ \t]+/g, " ")
+		.replace(/\s*\n\s*/g, "\n")
+		.replace(/\n{2,}/g, " ")
+		.trim();
 }
 
-export function countWords(markdown: string): number {
-	const text = plainTextFromMarkdown(markdown);
+export function excerptFromText(text: string, maxLength = 96): string {
+	const normalized = text.replace(/\s+/g, " ").trim();
+	if (normalized.length <= maxLength) return normalized;
+	return `${normalized.slice(0, maxLength).trimEnd()}…`;
+}
+
+export function makeExcerpt(markdown: string, maxLength = 96): string {
+	return excerptFromText(plainTextFromMarkdown(markdown), maxLength);
+}
+
+export function countPlainText(text: string): number {
 	if (!text) return 0;
 	const cjk = text.match(/[\u3400-\u9fff\uf900-\ufaff]/g)?.length ?? 0;
 	const nonCjk = text.replace(/[\u3400-\u9fff\uf900-\ufaff]/g, " ");
 	const words = nonCjk.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g)?.length ?? 0;
 	return cjk + words;
+}
+
+export function countWords(markdown: string): number {
+	return countPlainText(plainTextFromMarkdown(markdown));
 }
 
 /** Deterministic pseudo-random id for a new diary entry. */
