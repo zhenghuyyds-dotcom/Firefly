@@ -4,6 +4,7 @@ import {
 	excerptFromText,
 	makeExcerpt,
 	makePublicId,
+	normalizeDiaryDate,
 	plainTextFromHtml,
 	plainTextFromMarkdown,
 } from "./format";
@@ -23,6 +24,8 @@ export type Entry = {
 	title: string;
 	content: string;
 	content_format: EntryContentFormat;
+	diary_date: string;
+	weather: string;
 	excerpt: string;
 	word_count: number;
 	paper_color: string;
@@ -41,6 +44,8 @@ type EntryRow = {
 	title: string;
 	content: string;
 	content_format?: string | null;
+	diary_date?: string | null;
+	weather?: string | null;
 	excerpt: string;
 	word_count: number | string;
 	paper_color: string;
@@ -72,6 +77,8 @@ function rowToEntry(row: EntryRow): Entry {
 		title: row.title,
 		content: row.content,
 		content_format: row.content_format === "html" ? "html" : "markdown",
+		diary_date: typeof row.diary_date === "string" ? row.diary_date : "",
+		weather: typeof row.weather === "string" ? row.weather : "",
 		excerpt: row.excerpt,
 		word_count: Number(row.word_count),
 		paper_color: normalizePaperColor(row.paper_color),
@@ -124,10 +131,7 @@ export async function countPublicEntries(db: D1Database): Promise<number> {
 	return Number(row?.count ?? 0);
 }
 
-export async function getEntryByPublicId(
-	db: D1Database,
-	publicId: string,
-): Promise<Entry | null> {
+export async function getEntryByPublicId(db: D1Database, publicId: string): Promise<Entry | null> {
 	if (!isValidPublicId(publicId)) return null;
 	const row = await db
 		.prepare(
@@ -164,6 +168,8 @@ type EntryFields = {
 	title: string;
 	content: string;
 	content_format: EntryContentFormat;
+	diary_date: string;
+	weather: string;
 	paper_color: string;
 	status: EntryStatus;
 	style: CleanStyleRules;
@@ -171,9 +177,10 @@ type EntryFields = {
 
 export function validateEntryFields(input: Record<string, unknown>, fallback?: Entry): EntryFields {
 	const rawTitle = input.title === undefined && fallback ? fallback.title : input.title;
-	if (typeof rawTitle !== "string") throw new AppError(400, "请填写日记标题。");
-	const title = rawTitle.trim();
-	if (!title) throw new AppError(400, "请填写日记标题。");
+	if (rawTitle !== undefined && rawTitle !== null && typeof rawTitle !== "string") {
+		throw new AppError(400, "日记标题格式不正确。");
+	}
+	const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
 	if (title.length > MAX_TITLE_LENGTH)
 		throw new AppError(400, `标题最多 ${MAX_TITLE_LENGTH} 个字。`);
 
@@ -191,6 +198,18 @@ export function validateEntryFields(input: Record<string, unknown>, fallback?: E
 	} else if (rawFormat !== undefined) {
 		throw new AppError(400, "日记格式不正确。");
 	}
+
+	const rawDiaryDate =
+		input.diary_date === undefined && fallback ? fallback.diary_date : input.diary_date;
+	const diary_date = normalizeDiaryDate(rawDiaryDate);
+	if (diary_date === null) throw new AppError(400, "日记日期格式不正确。");
+
+	const rawWeather = input.weather === undefined && fallback ? fallback.weather : input.weather;
+	if (rawWeather !== undefined && rawWeather !== null && typeof rawWeather !== "string") {
+		throw new AppError(400, "天气格式不正确。");
+	}
+	const weather = typeof rawWeather === "string" ? rawWeather.trim() : "";
+	if (weather.length > 40) throw new AppError(400, "天气最多 40 个字。");
 
 	const rawStatus = input.status === undefined && fallback ? fallback.status : input.status;
 	let status: EntryStatus = "published";
@@ -217,7 +236,16 @@ export function validateEntryFields(input: Record<string, unknown>, fallback?: E
 		style = { textColors: [], highlights: [], fontStyles: [] };
 	}
 
-	return { title, content: rawContent, content_format, paper_color, status, style };
+	return {
+		title,
+		content: rawContent,
+		content_format,
+		diary_date,
+		weather,
+		paper_color,
+		status,
+		style,
+	};
 }
 
 export async function createEntry(
@@ -238,8 +266,8 @@ export async function createEntry(
 	await db
 		.prepare(
 			`INSERT INTO entries
-       (user_id, public_id, title, content, content_format, excerpt, word_count, paper_color, style_json, status, created_at, updated_at, published_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (user_id, public_id, title, content, content_format, diary_date, weather, excerpt, word_count, paper_color, style_json, status, created_at, updated_at, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		)
 		.bind(
 			userId,
@@ -247,6 +275,8 @@ export async function createEntry(
 			fields.title,
 			fields.content,
 			fields.content_format,
+			fields.diary_date,
+			fields.weather,
 			excerpt,
 			wordCount,
 			fields.paper_color,
@@ -283,13 +313,15 @@ export async function updateEntry(
 	await db
 		.prepare(
 			`UPDATE entries
-       SET title = ?, content = ?, content_format = ?, excerpt = ?, word_count = ?, paper_color = ?, style_json = ?, status = ?, updated_at = ?
+       SET title = ?, content = ?, content_format = ?, diary_date = ?, weather = ?, excerpt = ?, word_count = ?, paper_color = ?, style_json = ?, status = ?, updated_at = ?
        WHERE public_id = ? AND user_id = ?`,
 		)
 		.bind(
 			fields.title,
 			fields.content,
 			fields.content_format,
+			fields.diary_date,
+			fields.weather,
 			excerpt,
 			wordCount,
 			fields.paper_color,

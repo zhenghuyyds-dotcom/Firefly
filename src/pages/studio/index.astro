@@ -19,6 +19,8 @@ const entries = await listUserEntries(DB, user.id);
 			public_id: entry.public_id,
 			title: entry.title,
 			excerpt: entry.excerpt,
+			diary_date: entry.diary_date,
+			weather: entry.weather,
 			word_count: entry.word_count,
 			paper_color: entry.paper_color,
 			status: entry.status,

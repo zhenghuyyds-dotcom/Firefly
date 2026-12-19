@@ -17,6 +17,8 @@ type EditorEntry = {
 	title: string;
 	content: string;
 	content_format?: "markdown" | "html";
+	diary_date?: string;
+	weather?: string;
 	paper_color: string;
 	status: EditorStatus;
 	created_at: string;
@@ -25,7 +27,25 @@ type EditorEntry = {
 type SaveMessage = { kind: "success" | "error" | "info"; text: string };
 type PaletteKind = "none" | "ink" | "highlight" | "font";
 type BlockTag = "H1" | "H2" | "H3" | "P";
+type DropPosition = "before" | "after";
 const SAFE_FONT_FAMILY_RE = /^[A-Za-z0-9\s,'"-]+$/;
+const TOP_LEVEL_BLOCK_TAGS = new Set([
+	"P",
+	"DIV",
+	"H1",
+	"H2",
+	"H3",
+	"H4",
+	"H5",
+	"H6",
+	"BLOCKQUOTE",
+	"UL",
+	"OL",
+	"PRE",
+	"HR",
+	"TABLE",
+	"FIGURE",
+]);
 
 let {
 	entry = null,
@@ -33,13 +53,22 @@ let {
 	initialHtml = "",
 }: { entry?: EditorEntry | null; userName?: string; initialHtml?: string } = $props();
 
-function makeSnapshot(html: string, title: string, paper: string, status: EditorStatus): string {
-	return JSON.stringify({ title, content: html, paperColor: paper, status });
+function makeSnapshot(
+	html: string,
+	title: string,
+	diaryDate: string,
+	weather: string,
+	paper: string,
+	status: EditorStatus,
+): string {
+	return JSON.stringify({ title, diaryDate, weather, content: html, paperColor: paper, status });
 }
 
 const initial = untrack(() => ({
 	id: entry?.public_id ?? null,
 	title: entry?.title ?? "",
+	diaryDate: entry?.diary_date ?? "",
+	weather: entry?.weather ?? "",
 	paperColor: entry?.paper_color ?? "#fffdf5",
 	status: (entry?.status ?? "published") as EditorStatus,
 	html: initialHtml ?? "",
@@ -47,6 +76,8 @@ const initial = untrack(() => ({
 }));
 
 let title = $state(initial.title);
+let entryDate = $state(initial.diaryDate);
+let weather = $state(initial.weather);
 let paperColor = $state(initial.paperColor);
 let status = $state<EditorStatus>(initial.status);
 let savedId = $state<string | null>(initial.id);
@@ -54,12 +85,20 @@ let lastSavedAt = $state<string | null>(initial.updatedAt);
 let contentHtml = $state(initial.html);
 let plainText = $state("");
 let savedSnapshot = $state(
-	makeSnapshot(initial.html, initial.title, initial.paperColor, initial.status),
+	makeSnapshot(
+		initial.html,
+		initial.title,
+		initial.diaryDate,
+		initial.weather,
+		initial.paperColor,
+		initial.status,
+	),
 );
 let saving = $state(false);
 let saveMessage = $state<SaveMessage | null>(null);
 let editorReady = $state(false);
 
+let paneEl = $state<HTMLElement>();
 let editorEl = $state<HTMLDivElement>();
 let toolbarEl = $state<HTMLDivElement>();
 let toolbarVisible = $state(false);
@@ -69,6 +108,15 @@ let activePalette = $state<PaletteKind>("none");
 let selectedText = $state("");
 let customInkHex = $state("#ff6b6b");
 let customHighlightHex = $state("#f3ff5c");
+let blockIndex = $state(-1);
+let blockCount = $state(1);
+let blockRailTop = $state(0);
+let blockRailVisible = $state(false);
+let blockMenuOpen = $state(false);
+let draggingBlockIndex = $state(-1);
+let dropTargetIndex = $state(-1);
+let dropPosition = $state<DropPosition | null>(null);
+let dropIndicatorTop = $state(0);
 let formatState = $state({
 	bold: false,
 	italic: false,
@@ -81,13 +129,25 @@ let formatState = $state({
 let savedRange: Range | null = null;
 let updateFrame: number | null = null;
 
-let currentSnapshot = $derived(makeSnapshot(contentHtml, title, paperColor, status));
+let currentSnapshot = $derived(
+	makeSnapshot(contentHtml, title, entryDate, weather, paperColor, status),
+);
 let dirty = $derived(currentSnapshot !== savedSnapshot);
 let wordCount = $derived(countWords(plainText));
 let charCount = $derived(plainText.length);
 let lineCount = $derived(plainText ? plainText.split("\n").length : 1);
 let isDark = $derived(isDarkColor(paperColor));
 let paperDotStyle = $derived(`background:${paperColor};${isDark ? "border-color:#f2eee1;" : ""}`);
+let paperInk = $derived(isDark ? "#fffdf5" : "#1b1b1b");
+let paperMuted = $derived(isDark ? "rgba(255,253,245,.68)" : "rgba(27,27,27,.64)");
+let paperRule = $derived(isDark ? "rgba(255,253,245,.2)" : "rgba(27,27,27,.18)");
+let paperSoft = $derived(isDark ? "rgba(255,253,245,.09)" : "rgba(27,27,27,.06)");
+let editorPaperVars = $derived(
+	`--paper:${paperColor};--paper-ink:${paperInk};--paper-muted:${paperMuted};--paper-rule:${paperRule};--paper-soft:${paperSoft}`,
+);
+let editorPaperStyle = $derived(
+	`${editorPaperVars};background-color:${paperColor};background-image:radial-gradient(${paperRule} 1px, transparent 1px);background-size:25px 25px;color:${paperInk}`,
+);
 
 function colorToHex(value: string): string | null {
 	const trimmed = value.trim();
@@ -103,8 +163,46 @@ function colorToHex(value: string): string | null {
 	return `#${parts.join("")}`;
 }
 
+function normalizeTopLevelBlocks(root: HTMLElement): void {
+	const fragment = document.createDocumentFragment();
+	let inlineNodes: Node[] = [];
+	const flushInline = () => {
+		if (!inlineNodes.length) return;
+		const meaningful = inlineNodes.some(
+			(node) => node.nodeType !== Node.TEXT_NODE || Boolean((node.textContent || "").trim()),
+		);
+		if (meaningful) {
+			const paragraph = document.createElement("p");
+			for (const node of inlineNodes) paragraph.appendChild(node);
+			fragment.appendChild(paragraph);
+		}
+		inlineNodes = [];
+	};
+	for (const child of Array.from(root.childNodes)) {
+		if (
+			child.nodeType === Node.ELEMENT_NODE &&
+			TOP_LEVEL_BLOCK_TAGS.has((child as HTMLElement).tagName)
+		) {
+			flushInline();
+			fragment.appendChild(child);
+		} else if (child.nodeType === Node.TEXT_NODE && !(child.textContent || "").trim()) {
+			if (inlineNodes.length) inlineNodes.push(child);
+		} else {
+			inlineNodes.push(child);
+		}
+	}
+	flushInline();
+	root.replaceChildren(fragment);
+}
+
+function ensureEditorHasBlock(root: HTMLElement): void {
+	normalizeTopLevelBlocks(root);
+	if (!root.children.length) root.innerHTML = "<p><br></p>";
+}
+
 function normalizeEditorHtml(root: HTMLElement): string {
 	const clone = root.cloneNode(true) as HTMLElement;
+	normalizeTopLevelBlocks(clone);
 	clone.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((input) => {
 		if (input.checked) input.setAttribute("checked", "");
 		else input.removeAttribute("checked");
@@ -167,6 +265,12 @@ function refreshFromEditor(): void {
 	plainText = readEditorText();
 	contentHtml = readEditorHtml();
 	editorEl.dataset.empty = plainText.trim() ? "false" : "true";
+	blockCount = editorEl.children.length;
+	if (blockIndex >= blockCount) {
+		blockIndex = blockCount - 1;
+		blockMenuOpen = false;
+	}
+	if (blockRailVisible && blockIndex >= 0) updateBlockRailForIndex(blockIndex);
 }
 
 function currentBlockTag(): string {
@@ -199,6 +303,235 @@ function closestTaskItem(start: Node | null): HTMLLIElement | null {
 		node = node.parentNode;
 	}
 	return null;
+}
+
+function topLevelBlocks(): HTMLElement[] {
+	if (!editorEl) return [];
+	return Array.from(editorEl.children).filter(
+		(child): child is HTMLElement => child instanceof HTMLElement,
+	);
+}
+
+function closestTopLevelBlock(start: Node | null): HTMLElement | null {
+	if (!editorEl || !start || start === editorEl || !editorEl.contains(start)) return null;
+	let node: Node | null = start;
+	while (node && node.parentNode !== editorEl) node = node.parentNode;
+	return node instanceof HTMLElement ? node : null;
+}
+
+function blockIndexForNode(node: HTMLElement | null): number {
+	if (!node) return -1;
+	return topLevelBlocks().indexOf(node);
+}
+
+function updateBlockRailForIndex(index: number): void {
+	if (!paneEl || draggingBlockIndex >= 0) return;
+	const blocks = topLevelBlocks();
+	if (index < 0 || index >= blocks.length) {
+		blockRailVisible = false;
+		blockMenuOpen = false;
+		return;
+	}
+	if (index !== blockIndex) blockMenuOpen = false;
+	blockIndex = index;
+	const paneRect = paneEl.getBoundingClientRect();
+	const blockRect = blocks[index].getBoundingClientRect();
+	blockRailTop = Math.round(blockRect.top - paneRect.top + 2);
+	blockRailVisible = true;
+}
+
+function updateBlockRailFromSelection(): void {
+	if (!editorEl || draggingBlockIndex >= 0) return;
+	const selection = window.getSelection();
+	if (
+		!selection ||
+		selection.rangeCount === 0 ||
+		!selection.anchorNode ||
+		!editorEl.contains(selection.anchorNode)
+	) {
+		return;
+	}
+	const index = blockIndexForNode(closestTopLevelBlock(selection.anchorNode));
+	if (index >= 0) updateBlockRailForIndex(index);
+}
+
+function showBlockRailForNode(node: Node | null): void {
+	const index = blockIndexForNode(closestTopLevelBlock(node));
+	if (index >= 0) updateBlockRailForIndex(index);
+}
+
+function hideBlockRailIfIdle(): void {
+	if (draggingBlockIndex >= 0 || blockMenuOpen) return;
+	if (document.activeElement !== editorEl) {
+		blockRailVisible = false;
+		blockMenuOpen = false;
+	}
+}
+
+function handlePaneMouseMove(event: MouseEvent): void {
+	if (draggingBlockIndex >= 0) return;
+	const target = event.target instanceof Element ? event.target : null;
+	if (!target || target.closest(".block-rail, .block-rail__menu")) return;
+	if (editorEl?.contains(target)) showBlockRailForNode(target);
+}
+
+function handlePaneMouseLeave(): void {
+	hideBlockRailIfIdle();
+}
+
+function handlePaneMouseDown(event: MouseEvent): void {
+	const target = event.target instanceof Element ? event.target : null;
+	if (target?.closest(".block-rail, .block-rail__menu")) return;
+	blockMenuOpen = false;
+	if (target && editorEl?.contains(target)) showBlockRailForNode(target);
+}
+
+function handleEditorFocus(): void {
+	updateBlockRailFromSelection();
+}
+
+function handleDocumentPointerDown(event: PointerEvent): void {
+	const target = event.target instanceof Element ? event.target : null;
+	if (blockMenuOpen && !target?.closest(".block-rail, .block-rail__menu")) {
+		blockMenuOpen = false;
+	}
+	if (!target?.closest(".editor-pane--write") && draggingBlockIndex < 0) {
+		blockRailVisible = false;
+		blockMenuOpen = false;
+	}
+}
+
+function toggleBlockMenu(): void {
+	if (blockIndex < 0 || draggingBlockIndex >= 0) return;
+	blockMenuOpen = !blockMenuOpen;
+	if (blockMenuOpen) updateBlockRailForIndex(blockIndex);
+}
+
+function moveActiveBlock(delta: number): void {
+	const blocks = topLevelBlocks();
+	const from = blockIndex;
+	const target = from + delta;
+	if (!editorEl || from < 0 || target < 0 || target >= blocks.length) return;
+	const node = blocks[from];
+	const targetNode = blocks[target];
+	editorEl.insertBefore(node, delta < 0 ? targetNode : targetNode.nextSibling);
+	refreshFromEditor();
+	const nextIndex = blockIndexForNode(node);
+	blockMenuOpen = false;
+	updateBlockRailForIndex(nextIndex);
+}
+
+function deleteActiveBlock(): void {
+	if (!editorEl || blockIndex < 0) return;
+	const blocks = topLevelBlocks();
+	const node = blocks[blockIndex];
+	if (!node) return;
+	blockMenuOpen = false;
+	if (blocks.length <= 1) {
+		editorEl.innerHTML = "<p><br></p>";
+		refreshFromEditor();
+		const paragraph = editorEl.firstElementChild;
+		if (paragraph) placeCaretAtStart(paragraph);
+		updateBlockRailForIndex(0);
+		return;
+	}
+	const nextIndex = Math.min(blockIndex, blocks.length - 2);
+	node.remove();
+	refreshFromEditor();
+	const remaining = topLevelBlocks();
+	const target = remaining[nextIndex];
+	if (target) placeCaretAtStart(target);
+	updateBlockRailForIndex(nextIndex);
+}
+
+function insertParagraphAfterActive(): void {
+	if (!editorEl || blockIndex < 0) return;
+	const blocks = topLevelBlocks();
+	const current = blocks[blockIndex];
+	if (!current) return;
+	const paragraph = document.createElement("p");
+	paragraph.innerHTML = "<br>";
+	current.after(paragraph);
+	blockMenuOpen = false;
+	placeCaretAtEnd(paragraph);
+	refreshFromEditor();
+	updateBlockRailForIndex(blockIndexForNode(paragraph));
+}
+
+function handleBlockDragStart(event: DragEvent): void {
+	if (blockIndex < 0 || draggingBlockIndex >= 0) {
+		event.preventDefault();
+		return;
+	}
+	draggingBlockIndex = blockIndex;
+	blockMenuOpen = false;
+	dropTargetIndex = -1;
+	dropPosition = null;
+	if (event.dataTransfer) {
+		event.dataTransfer.effectAllowed = "move";
+		event.dataTransfer.setData("text/plain", String(blockIndex));
+	}
+}
+
+function handleEditorDragOver(event: DragEvent): void {
+	if (draggingBlockIndex < 0 || !editorEl) return;
+	event.preventDefault();
+	if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+	const target = closestTopLevelBlock(event.target as Node | null);
+	if (!target) {
+		dropTargetIndex = -1;
+		dropPosition = null;
+		return;
+	}
+	const index = blockIndexForNode(target);
+	if (index < 0) return;
+	const rect = target.getBoundingClientRect();
+	const position: DropPosition = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+	dropTargetIndex = index;
+	dropPosition = position;
+	const paneRect = paneEl?.getBoundingClientRect();
+	dropIndicatorTop = Math.round(
+		(position === "before" ? rect.top - 2 : rect.bottom + 2) - (paneRect?.top ?? 0),
+	);
+}
+
+function resetBlockDrag(): void {
+	draggingBlockIndex = -1;
+	dropTargetIndex = -1;
+	dropPosition = null;
+	dropIndicatorTop = 0;
+}
+
+function handleEditorDrop(event: DragEvent): void {
+	if (draggingBlockIndex < 0) return;
+	event.preventDefault();
+	const from = draggingBlockIndex;
+	const targetIndex = dropTargetIndex;
+	const position = dropPosition;
+	resetBlockDrag();
+	if (!editorEl || targetIndex < 0 || !position) {
+		updateBlockRailForIndex(from);
+		return;
+	}
+	if (targetIndex === from) {
+		updateBlockRailForIndex(from);
+		return;
+	}
+	const blocks = topLevelBlocks();
+	const moved = blocks[from];
+	const target = blocks[targetIndex];
+	if (!moved || !target) {
+		updateBlockRailForIndex(from);
+		return;
+	}
+	editorEl.insertBefore(moved, position === "before" ? target : target.nextSibling);
+	refreshFromEditor();
+	updateBlockRailForIndex(blockIndexForNode(moved));
+}
+
+function handleBlockDragEnd(): void {
+	resetBlockDrag();
+	if (blockIndex >= 0) updateBlockRailForIndex(blockIndex);
 }
 
 function updateFormatState(): void {
@@ -311,6 +644,7 @@ function handleSelectionChange(): void {
 	if (withinEditor) {
 		if (toolbarVisible) activePalette = "none";
 		scheduleToolbarUpdate();
+		updateBlockRailFromSelection();
 	} else if (toolbarVisible) toolbarVisible = false;
 }
 
@@ -327,6 +661,7 @@ function restoreSelection(): boolean {
 
 function afterFormat(): void {
 	refreshFromEditor();
+	updateBlockRailFromSelection();
 	if (saveMessage?.kind === "error") saveMessage = null;
 	window.setTimeout(() => {
 		scheduleToolbarUpdate();
@@ -392,6 +727,36 @@ function placeCaretAtEnd(node: Node): void {
 	const range = document.createRange();
 	range.selectNodeContents(node);
 	range.collapse(false);
+	selection.removeAllRanges();
+	selection.addRange(range);
+	savedRange = range.cloneRange();
+}
+
+function placeCaretAtStart(node: Node): void {
+	if (!editorEl) return;
+	editorEl.focus({ preventScroll: true });
+	const selection = window.getSelection();
+	if (!selection) return;
+	const range = document.createRange();
+	const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+	let target: Text | null = null;
+	let offset = 0;
+	while (walker.nextNode()) {
+		const textNode = walker.currentNode as Text;
+		const value = textNode.nodeValue || "";
+		if (value.trim()) {
+			target = textNode;
+			const firstVisible = value.search(/\S/);
+			offset = firstVisible >= 0 ? firstVisible : 0;
+			break;
+		}
+	}
+	if (target) range.setStart(target, offset);
+	else {
+		range.selectNodeContents(node);
+		range.collapse(true);
+	}
+	range.collapse(true);
 	selection.removeAllRanges();
 	selection.addRange(range);
 	savedRange = range.cloneRange();
@@ -466,7 +831,35 @@ function toggleTaskList(): void {
 	afterFormat();
 }
 
+function handleEmptyBlockBackspace(event: KeyboardEvent): boolean {
+	if (event.key !== "Backspace" || event.metaKey || event.ctrlKey || event.altKey) return false;
+	if (!editorEl || event.isComposing) return false;
+	const selection = window.getSelection();
+	if (!selection || !selection.isCollapsed || selection.rangeCount === 0) return false;
+	const block = closestTopLevelBlock(selection.anchorNode);
+	if (!block) return false;
+	const text = (block.textContent || "").replace(/[\u200b\u00a0]/g, " ").trim();
+	if (text || block.querySelector("img,input,hr,table,pre,figure")) return false;
+	const blocks = topLevelBlocks();
+	if (blocks.length <= 1) return false;
+	event.preventDefault();
+	const index = blocks.indexOf(block);
+	const previous = blocks[index - 1];
+	const next = blocks[index + 1];
+	block.remove();
+	refreshFromEditor();
+	if (previous) {
+		placeCaretAtEnd(previous);
+		updateBlockRailForIndex(index - 1);
+	} else if (next) {
+		placeCaretAtStart(next);
+		updateBlockRailForIndex(0);
+	}
+	return true;
+}
+
 function handleEditorKeydown(event: KeyboardEvent): void {
+	if (handleEmptyBlockBackspace(event)) return;
 	if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
 	const target = event.target as HTMLElement | null;
 	if (target instanceof HTMLInputElement && target.type === "checkbox") return;
@@ -517,7 +910,10 @@ function handleEditorClick(event: MouseEvent): void {
 		else target.removeAttribute("checked");
 		refreshFromEditor();
 		scheduleToolbarUpdate();
+		showBlockRailForNode(target);
+		return;
 	}
+	showBlockRailForNode(target);
 }
 
 function togglePalette(kind: Exclude<PaletteKind, "none">): void {
@@ -529,6 +925,7 @@ function togglePalette(kind: Exclude<PaletteKind, "none">): void {
 
 function handleEditorInput(): void {
 	refreshFromEditor();
+	updateBlockRailFromSelection();
 	if (saveMessage?.kind === "error") saveMessage = null;
 }
 
@@ -549,14 +946,6 @@ function handlePaste(event: ClipboardEvent): void {
 	afterFormat();
 }
 
-function deriveTitle(): string {
-	const firstLine = (plainText || "")
-		.split("\n")
-		.map((line) => line.trim())
-		.find(Boolean);
-	return (firstLine || "无题").slice(0, 100);
-}
-
 async function save(): Promise<void> {
 	if (saving) return;
 	const html = readEditorHtml();
@@ -565,7 +954,7 @@ async function save(): Promise<void> {
 		editorEl?.focus();
 		return;
 	}
-	const saveTitle = savedId && title.trim() ? title.trim() : deriveTitle();
+	const saveTitle = title.trim();
 	saving = true;
 	saveMessage = { kind: "info", text: "正在把今天收进日记本…" };
 	const wasNew = savedId === null;
@@ -578,6 +967,8 @@ async function save(): Promise<void> {
 				title: saveTitle,
 				content: html,
 				content_format: "html",
+				diary_date: entryDate || "",
+				weather: weather.trim(),
 				paper_color: paperColor,
 				status,
 				style: { textColors: [], highlights: [], fontStyles: [] },
@@ -594,16 +985,26 @@ async function save(): Promise<void> {
 		}
 		const saved = data.entry as EditorEntry;
 		title = saved.title;
+		entryDate = saved.diary_date ?? "";
+		weather = saved.weather ?? "";
 		paperColor = saved.paper_color;
 		status = saved.status;
 		savedId = saved.public_id;
 		lastSavedAt = saved.updated_at;
 		if (editorEl) {
 			editorEl.innerHTML = saved.content;
+			ensureEditorHasBlock(editorEl);
 			prepareEditorInputs(editorEl);
 			refreshFromEditor();
 		}
-		savedSnapshot = makeSnapshot(contentHtml, saved.title, saved.paper_color, saved.status);
+		savedSnapshot = makeSnapshot(
+			contentHtml,
+			saved.title,
+			entryDate,
+			weather,
+			saved.paper_color,
+			saved.status,
+		);
 		if (wasNew) {
 			window.history.replaceState({}, "", `/studio/edit/${saved.public_id}`);
 		}
@@ -633,6 +1034,9 @@ function handleKeydown(event: KeyboardEvent): void {
 	if (event.key === "Escape" && toolbarVisible) {
 		toolbarVisible = false;
 	}
+	if (event.key === "Escape" && blockMenuOpen) {
+		blockMenuOpen = false;
+	}
 }
 
 function handleBeforeUnload(event: BeforeUnloadEvent): void {
@@ -644,6 +1048,7 @@ function handleBeforeUnload(event: BeforeUnloadEvent): void {
 
 function handleViewportChange(): void {
 	if (toolbarVisible) scheduleToolbarUpdate();
+	if (blockRailVisible && blockIndex >= 0) updateBlockRailForIndex(blockIndex);
 }
 
 onMount(() => {
@@ -652,18 +1057,21 @@ onMount(() => {
 	} catch {}
 	if (editorEl) {
 		editorEl.innerHTML = initial.html;
+		ensureEditorHasBlock(editorEl);
 		prepareEditorInputs(editorEl);
 		refreshFromEditor();
 		if (savedId) {
-			savedSnapshot = makeSnapshot(contentHtml, title, paperColor, status);
+			savedSnapshot = makeSnapshot(contentHtml, title, entryDate, weather, paperColor, status);
 		}
 	}
 	editorReady = true;
 	document.addEventListener("selectionchange", handleSelectionChange);
+	document.addEventListener("pointerdown", handleDocumentPointerDown);
 	window.addEventListener("scroll", handleViewportChange, true);
 	window.addEventListener("resize", handleViewportChange);
 	return () => {
 		document.removeEventListener("selectionchange", handleSelectionChange);
+		document.removeEventListener("pointerdown", handleDocumentPointerDown);
 		window.removeEventListener("scroll", handleViewportChange, true);
 		window.removeEventListener("resize", handleViewportChange);
 		if (updateFrame !== null) cancelAnimationFrame(updateFrame);
@@ -757,14 +1165,68 @@ onMount(() => {
 	</section>
 
 	<div class="editor-single">
-		<section class="editor-pane editor-pane--write editor-composer" aria-label="日记编辑区">
+		<section
+			bind:this={paneEl}
+			class="editor-pane editor-pane--write editor-composer"
+			class:editor-pane--paper-dark={isDark}
+			style={editorPaperVars}
+			aria-label="日记编辑区"
+			onmousemove={handlePaneMouseMove}
+			onmouseleave={handlePaneMouseLeave}
+			onmousedown={handlePaneMouseDown}
+		>
 			<div class="pane-header">
 				<span class="pane-label"><span class="pane-letter">A</span> 写下今天</span>
-				<span class="pane-hint">选中文字，弹出格式工具</span>
+				<span class="pane-hint">选中调格式 · 左侧拖动排序</span>
+			</div>
+			<div class="diary-head-fields">
+				<input
+					id="diary-title-input"
+					class="diary-title-input"
+					type="text"
+					name="diary-title"
+					maxlength="100"
+					autocomplete="off"
+					placeholder="给这一页写个标题（可不写）"
+					aria-label="日记标题（可选）"
+					bind:value={title}
+				/>
+				<div class="diary-submeta">
+					<label class="diary-meta-field diary-meta-field--date" for="diary-date-input">
+						<span class="diary-meta-field__label">日期</span>
+						<input
+							id="diary-date-input"
+							type="date"
+							name="diary-date"
+							aria-label="日记日期（可选）"
+							bind:value={entryDate}
+						/>
+					</label>
+					<label class="diary-meta-field diary-meta-field--weather" for="diary-weather-input">
+						<span class="diary-meta-field__label">天气</span>
+						<input
+							id="diary-weather-input"
+							type="text"
+							name="diary-weather"
+							list="diary-weather-options"
+							maxlength="40"
+							autocomplete="off"
+							placeholder="可不写，如 晴 / 小雨"
+							aria-label="天气（可选）"
+							bind:value={weather}
+						/>
+					</label>
+					<datalist id="diary-weather-options">
+						{#each ["晴", "多云", "阴", "小雨", "大雨", "雪", "有风"] as option (option)}
+							<option value={option}></option>
+						{/each}
+					</datalist>
+				</div>
 			</div>
 			<div
 				bind:this={editorEl}
 				class="rich-editor prose"
+				style={editorPaperStyle}
 				contenteditable={editorReady ? "true" : "false"}
 				role="textbox"
 				aria-multiline="true"
@@ -776,10 +1238,82 @@ onMount(() => {
 				onpaste={handlePaste}
 				onkeydown={handleEditorKeydown}
 				onclick={handleEditorClick}
+				onfocus={handleEditorFocus}
+				ondragover={handleEditorDragOver}
+				ondrop={handleEditorDrop}
 			></div>
+			{#if draggingBlockIndex >= 0 && dropTargetIndex >= 0 && dropPosition}
+				<div
+					class="block-drop-indicator"
+					style={`top:${dropIndicatorTop}px`}
+					aria-hidden="true"
+				></div>
+			{/if}
+			{#if blockRailVisible && blockIndex >= 0}
+				<div
+					class="block-rail"
+					class:block-rail--active={blockMenuOpen}
+					style={`top:${blockRailTop}px`}
+				>
+					<button
+						type="button"
+						class="block-rail__btn block-rail__add"
+						title="在下方新增一段"
+						aria-label="在下方新增一段"
+						onclick={insertParagraphAfterActive}>+</button
+					>
+					<button
+						type="button"
+						class="block-rail__btn block-rail__handle"
+						title="拖动调整顺序，或点击打开菜单"
+						aria-label="调整这一段顺序"
+						aria-expanded={blockMenuOpen}
+						draggable="true"
+						ondragstart={handleBlockDragStart}
+						ondragend={handleBlockDragEnd}
+						onclick={toggleBlockMenu}
+					>
+						<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true">
+							<circle cx="2.5" cy="3" r="1.25"></circle>
+							<circle cx="7.5" cy="3" r="1.25"></circle>
+							<circle cx="2.5" cy="8" r="1.25"></circle>
+							<circle cx="7.5" cy="8" r="1.25"></circle>
+							<circle cx="2.5" cy="13" r="1.25"></circle>
+							<circle cx="7.5" cy="13" r="1.25"></circle>
+						</svg>
+					</button>
+				</div>
+				{#if blockMenuOpen}
+					<div
+						class="block-rail__menu"
+						role="menu"
+						aria-label="段落操作"
+						style={`top:${blockRailTop + 34}px`}
+					>
+						<button
+							type="button"
+							role="menuitem"
+							disabled={blockIndex <= 0}
+							onclick={() => moveActiveBlock(-1)}>↑ 上移</button
+						>
+						<button
+							type="button"
+							role="menuitem"
+							disabled={blockIndex >= blockCount - 1}
+							onclick={() => moveActiveBlock(1)}>↓ 下移</button
+						>
+						<button
+							type="button"
+							role="menuitem"
+							class="block-rail__menu-danger"
+							onclick={deleteActiveBlock}>删除这一段</button
+						>
+					</div>
+				{/if}
+			{/if}
 			<div class="write-footer">
 				<span>✎ 直接打字，写完点保存</span>
-				<span>选中文字 → 弹出标题、加粗、颜色工具</span>
+				<span>选中文字调格式 · 拖动左侧 ⠿ 调整顺序</span>
 			</div>
 		</section>
 	</div>

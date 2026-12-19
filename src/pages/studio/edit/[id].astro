@@ -5,6 +5,7 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { getOwnedEntry, isValidPublicId } from "@/lib/entries";
+import { displayEntryTitle } from "@/lib/format";
 import { renderMarkdown, sanitizeRichHtml } from "@/lib/markdown";
 
 const { DB } = getRuntimeEnv();
@@ -27,13 +28,20 @@ const initialHtml = entry
 ---
 
 {entry ? (
-	<BaseLayout title={`编辑：${entry.title}`} description="修改这篇日记。" user={user} active="studio">
+	<BaseLayout
+		title={`编辑：${displayEntryTitle(entry.title, entry.excerpt)}`}
+		description="修改这篇日记。"
+		user={user}
+		active="studio"
+	>
 		<DiaryEditor
 			entry={{
 				public_id: entry.public_id,
 				title: entry.title,
 				content: entry.content,
 				content_format: entry.content_format,
+				diary_date: entry.diary_date,
+				weather: entry.weather,
 				paper_color: entry.paper_color,
 				style: entry.style,
 				status: entry.status,

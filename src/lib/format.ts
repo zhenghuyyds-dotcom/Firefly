@@ -54,6 +54,54 @@ export function formatDateTime(iso: string): string {
 	return `${formatDate(iso, "long")} ${formatTime(iso)}`;
 }
 
+/** Validate the optional diary date stored as YYYY-MM-DD. Empty means "not filled". */
+export function normalizeDiaryDate(value: unknown): string | null {
+	if (value === undefined || value === null) return "";
+	if (typeof value !== "string") return null;
+	const trimmed = value.trim();
+	if (!trimmed) return "";
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (!match) return null;
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+	const date = new Date(0);
+	date.setUTCHours(0, 0, 0, 0);
+	date.setUTCFullYear(year, month - 1, day);
+	if (
+		date.getUTCFullYear() !== year ||
+		date.getUTCMonth() !== month - 1 ||
+		date.getUTCDate() !== day
+	) {
+		return null;
+	}
+	return `${match[1]}-${match[2]}-${match[3]}`;
+}
+
+/** Show the user-chosen diary date without the year decoration. */
+export function formatDiaryDate(value: string): string {
+	const normalized = normalizeDiaryDate(value);
+	if (!normalized) return typeof value === "string" ? value.trim() : "";
+	const [year, month, day] = normalized.split("-").map(Number);
+	const date = new Date(0);
+	date.setUTCHours(0, 0, 0, 0);
+	date.setUTCFullYear(year, month - 1, day);
+	const weekday = new Intl.DateTimeFormat("zh-CN", {
+		timeZone: "UTC",
+		weekday: "long",
+	}).format(date);
+	return `${month} 月 ${day} 日 · ${weekday}`;
+}
+
+export function displayEntryTitle(title: unknown, fallback = ""): string {
+	const explicit = typeof title === "string" ? title.trim() : "";
+	if (explicit) return explicit;
+	const compact = (fallback || "").replace(/\s+/g, " ").trim();
+	if (!compact) return "无题";
+	return compact.length > 48 ? `${compact.slice(0, 48).trimEnd()}…` : compact;
+}
+
 export function monthLabel(iso: string): string {
 	const { year, month } = formatDateParts(iso);
 	return `${year} 年 ${Number(month)} 月`;

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 
-// Keep this schema in sync with migrations/0001_init.sql and 0002_multiuser.sql.
+// Keep this schema in sync with the SQL files in migrations/.
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS entries (
   title TEXT NOT NULL,
   content TEXT NOT NULL DEFAULT '',
   content_format TEXT NOT NULL DEFAULT 'markdown',
+  diary_date TEXT NOT NULL DEFAULT '',
+  weather TEXT NOT NULL DEFAULT '',
   excerpt TEXT NOT NULL DEFAULT '',
   word_count INTEGER NOT NULL DEFAULT 0,
   paper_color TEXT NOT NULL DEFAULT '#fffdf5',
@@ -151,12 +153,33 @@ async function ensureEntriesContentFormat(db: D1Database): Promise<void> {
 	}
 }
 
+async function ensureEntriesMetadata(db: D1Database): Promise<void> {
+	const columns = await db
+		.prepare("SELECT name FROM pragma_table_info('entries')")
+		.all<{ name: string }>();
+	const present = new Set((columns.results ?? []).map((column) => column.name));
+	const additions: Array<[string, string]> = [
+		["diary_date", "TEXT NOT NULL DEFAULT ''"],
+		["weather", "TEXT NOT NULL DEFAULT ''"],
+	];
+	for (const [name, definition] of additions) {
+		if (present.has(name)) continue;
+		try {
+			await db.prepare(`ALTER TABLE entries ADD COLUMN ${name} ${definition}`).run();
+		} catch (error) {
+			// Another isolate may have added the column between the check and the ALTER.
+			if (!/duplicate column name/i.test(String(error))) throw error;
+		}
+	}
+}
+
 export async function ensureSchema(db: D1Database): Promise<void> {
 	if (!schemaPromise) {
 		schemaPromise = db
 			.batch(SCHEMA_STATEMENTS.map((statement) => db.prepare(statement)))
 			.then(() => rebuildUsersTable(db))
 			.then(() => ensureEntriesContentFormat(db))
+			.then(() => ensureEntriesMetadata(db))
 			.then(() => undefined)
 			.catch((error: unknown) => {
 				schemaPromise = null;

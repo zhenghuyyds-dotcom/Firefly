@@ -1,12 +1,14 @@
 <script lang="ts">
 import { untrack } from "svelte";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { displayEntryTitle, formatDate, formatDateTime, formatDiaryDate } from "@/lib/format";
 import { isDarkColor } from "@/lib/palette";
 
 type DeskEntry = {
 	public_id: string;
 	title: string;
 	excerpt: string;
+	diary_date: string;
+	weather: string;
 	word_count: number;
 	paper_color: string;
 	status: "published" | "private";
@@ -144,12 +146,19 @@ async function logout() {
 								<span class="status-pill" class:status-pill--private={entry.status === "private"}>
 									{entry.status === "private" ? "仅自己可见" : "日记本里可见"}
 								</span>
-								<span class="desk-item__date">
-									写于 {formatDate(entry.created_at, "short")} · 更新于 {formatDateTime(entry.updated_at)}
-								</span>
+								{#if entry.diary_date || entry.weather}
+									<span class="desk-item__date desk-item__date--diary">
+										{entry.diary_date ? formatDiaryDate(entry.diary_date) : ""}{entry.diary_date && entry.weather
+											? " · "
+											: ""}{entry.weather || ""}
+									</span>
+								{:else}
+									<span class="desk-item__date">写于 {formatDate(entry.created_at, "short")}</span>
+								{/if}
+								<span class="desk-item__date">更新于 {formatDateTime(entry.updated_at)}</span>
 							</div>
 							<h3>
-								<a href={`/studio/edit/${entry.public_id}`}>{entry.title}</a>
+								<a href={`/studio/edit/${entry.public_id}`}>{displayEntryTitle(entry.title, entry.excerpt)}</a>
 							</h3>
 							<p>{entry.excerpt || "（这篇日记还没有正文）"}</p>
 							<div class="desk-item__meta">
