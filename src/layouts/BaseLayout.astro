@@ -21,8 +21,6 @@ const {
 
 const siteName = "Happy Diary";
 const fullTitle = title.includes(siteName) ? title : `${title} · ${siteName}`;
-const site = Astro.site ?? new URL("https://20050621.xyz");
-const canonical = new URL(Astro.url.pathname, site).href;
 ---
 
 <!doctype html>
@@ -38,10 +36,8 @@ const canonical = new URL(Astro.url.pathname, site).href;
 		<meta property="og:site_name" content={siteName} />
 		<meta property="og:title" content={fullTitle} />
 		<meta property="og:description" content={description} />
-		<meta property="og:url" content={canonical} />
 		<meta name="twitter:card" content="summary" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="canonical" href={canonical} />
 		<script is:inline>
 			(() => {
 				const root = document.documentElement;
