@@ -213,3 +213,195 @@ export const SAMPLE_ENTRIES: readonly SampleEntry[] = [
 		},
 	},
 ];
+
+export type SampleTranslation = {
+	title: string;
+	content: string;
+	style: RawStylePayload;
+};
+
+const enFirstContent = [
+	"# Hi, welcome to my diary",
+	"",
+	"No trending topics, no endless feed, and no complicated features to maintain.",
+	"Just a sheet of paper, a pen, and the small things today is willing to remember.",
+	"",
+	"> Life is not about waiting for the storm to pass; it is about learning to give your sentences a color you love in the rain.",
+	"",
+	"## Three little things for today",
+	"",
+	"- Give a sentence a new color with the **palette**",
+	"- Add a touch of *highlighter* to the words that matter",
+	"- Write down how you feel right now in `Markdown`",
+	"",
+	"- [x] Open the diary",
+	"- [ ] Write down one thing worth remembering",
+	"",
+	"Good night. See you tomorrow.",
+].join("\n");
+
+const enRainyContent = [
+	"# Even on a rainy day, step outside for a walk",
+	"",
+	"At four in the afternoon, the rain suddenly eased. I decided to leave my umbrella at home and take a walk around the corner.",
+	"",
+	"## On the way, I saw",
+	"",
+	"1. An orange cat sheltering from the rain under the eaves",
+	"2. Steaming oden by the convenience store entrance",
+	"3. Plane tree leaves washed bright by the rain",
+	"",
+	"> It turns out that when you slow down, the city quietly turns its volume down.",
+	"",
+	"**Today's little happiness:** I bought a bottle of warm milk, and the shopkeeper threw in an extra candy.",
+	"",
+	"![A street corner after the rain](/images/rainy-street.svg)",
+].join("\n");
+
+const enPlaylistContent = [
+	"# Night playlist",
+	"",
+	"When I write in my diary, I always need a little background music. Tonight these three songs are on repeat:",
+	"",
+	"- **“City of Stars”** — perfect for daydreaming",
+	"- **“Fix You”** — for long walks",
+	"- **“Sunny Day”** — reminds me of a certain summer",
+	"",
+	"## A quote",
+	"",
+	"> Stars shine so that one day, everyone can find the star that belongs to them.",
+	">",
+	"> — The Little Prince",
+	"",
+	"Today I turned the volume down a notch, and the room suddenly felt gentle.",
+].join("\n");
+
+const enPancakeContent = [
+	"# Sunday Pancake Experiment Report",
+	"",
+	"## Ingredients",
+	"",
+	"| Ingredient | Amount | Notes |",
+	"| --- | --- | --- |",
+	"| Cake flour | 100 g | Sifted twice |",
+	"| Milk | 120 ml | Whatever was left in the fridge |",
+	"| Egg | 1 | Room temperature |",
+	"| Honey | As much as you like | A little extra never hurts |",
+	"",
+	"## Steps",
+	"",
+	"1. Whisk everything together; do not be afraid of a few small lumps.",
+	"2. Preheat a nonstick pan over low heat, then pour in a ladle of batter.",
+	"3. Flip when bubbles appear on the surface, then wait another thirty seconds.",
+	"",
+	"**Experiment result:** They did not look like much, but with *butter and honey*, they tasted perfect.",
+	"Next time, I want to try adding a little lemon zest.",
+].join("\n");
+
+const enCheatsheetContent = [
+	"# A note to my future self: a Markdown cheat sheet",
+	"",
+	"In case I forget how to write it later, I might as well leave a little cheat sheet here.",
+	"",
+	"## The basics I use most",
+	"",
+	"- `# Heading`: give today a name",
+	"- `**Bold**`: emphasize what matters",
+	"- `*Italic*`: say it softly",
+	"- `> Quote`: copy down a line you love",
+	"- `- [ ] To-do`: leave something for tomorrow",
+	"",
+	"## More things to try",
+	"",
+	"```js",
+	"// Today's happiness level",
+	"const mood = 'happy';",
+	"console.log('Today ' + mood + '!');",
+	"```",
+	"",
+	"> A diary is not an exam. Write it however feels natural.",
+	"",
+	"For the full syntax, click “Markdown Guide” on the right side of the editor.",
+].join("\n");
+
+export const ENGLISH_SAMPLE_ENTRIES: Readonly<Record<string, SampleTranslation>> = {
+	"hello-firefly": {
+		title: "Turn today into a page that breathes",
+		content: enFirstContent,
+		style: {
+			textColors: [
+				{ text: "a sheet of paper, a pen", color: "#f97316" },
+				{ text: "small things today is willing to remember", color: "#8b5cf6" },
+			],
+			fontStyles: [
+				{ text: "Hi, welcome to my diary", style: "hand" },
+				{ text: "Good night. See you tomorrow.", style: "serif" },
+			],
+			highlights: [
+				highlight(enFirstContent, "Life is not about waiting for the storm to pass", "#f3ff5c"),
+				highlight(enFirstContent, "small things today is willing to remember", "#ffd6e7"),
+			],
+		},
+	},
+	"rainy-afternoon-walk": {
+		title: "Even on a rainy day, step outside for a walk",
+		content: enRainyContent,
+		style: {
+			textColors: [
+				{ text: "slow down", color: "#0ea5e9" },
+				{ text: "warm milk", color: "#f97316" },
+			],
+			fontStyles: [{ text: "An orange cat sheltering from the rain under the eaves", style: "hand" }],
+			highlights: [
+				highlight(
+					enRainyContent,
+					"It turns out that when you slow down, the city quietly turns its volume down.",
+					"#a7f3d0",
+				),
+			],
+		},
+	},
+	"playlist-for-night": {
+		title: "Night playlist: three songs on repeat",
+		content: enPlaylistContent,
+		style: {
+			textColors: [
+				{ text: "daydreaming", color: "#8b5cf6" },
+				{ text: "long walks", color: "#0ea5e9" },
+				{ text: "a certain summer", color: "#ec4899" },
+			],
+			fontStyles: [{ text: "gentle", style: "serif" }],
+			highlights: [
+				highlight(
+					enPlaylistContent,
+					"Stars shine so that one day, everyone can find the star that belongs to them.",
+					"#ffd6e7",
+				),
+			],
+		},
+	},
+	"sunday-pancakes": {
+		title: "Sunday Pancake Experiment Report",
+		content: enPancakeContent,
+		style: {
+			textColors: [
+				{ text: "did not look like much", color: "#ec4899" },
+				{ text: "tasted perfect", color: "#10b981" },
+			],
+			fontStyles: [{ text: "butter and honey", style: "hand" }],
+			highlights: [highlight(enPancakeContent, "bubbles appear on the surface", "#f3ff5c")],
+		},
+	},
+	"markdown-cheatsheet": {
+		title: "A note to my future self: a Markdown cheat sheet",
+		content: enCheatsheetContent,
+		style: {
+			textColors: [
+				{ text: "however feels natural", color: "#0ea5e9" },
+				{ text: "give today a name", color: "#8b5cf6" },
+			],
+			fontStyles: [{ text: "A diary is not an exam", style: "hand" }],
+			highlights: [highlight(enCheatsheetContent, "give today a name", "#ffd6e7")],
+		},
+	},
+};

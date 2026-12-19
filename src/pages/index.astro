@@ -13,7 +13,7 @@ const t = getDictionary(locale);
 
 const [user, allEntries, totalCount, setupRequired] = await Promise.all([
 	getSessionUser(DB, Astro.request),
-	listPublicEntries(DB, 100),
+	listPublicEntries(DB, 100, locale),
 	countPublicEntries(DB),
 	isSetupRequired(DB),
 ]);

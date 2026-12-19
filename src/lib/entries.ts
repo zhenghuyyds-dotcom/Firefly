@@ -10,8 +10,9 @@ import {
 } from "./format";
 import { getOwnedFolder, normalizeFolderId } from "./folders";
 import { AppError } from "./http";
+import type { Locale } from "./i18n";
 import { normalizePaperColor } from "./palette";
-import { SAMPLE_ENTRIES } from "./sample";
+import { ENGLISH_SAMPLE_ENTRIES, SAMPLE_ENTRIES } from "./sample";
 import { type CleanStyleRules, normalizeStyleRules } from "./style-rules";
 
 export type EntryStatus = "published" | "private";
@@ -94,11 +95,45 @@ function rowToEntry(row: EntryRow): Entry {
 	};
 }
 
+/**
+ * Built-in sample entries exist in the database in Chinese for new installs.
+ * Show their English editions on English pages, but only while the stored
+ * sample is still the untouched original. Anything the owner edits is treated
+ * as normal user content and is never replaced.
+ */
+export function localizeEntry(entry: Entry, locale: Locale): Entry {
+	if (locale !== "en") return entry;
+	const original = SAMPLE_ENTRIES.find((sample) => sample.public_id === entry.public_id);
+	const translated = ENGLISH_SAMPLE_ENTRIES[entry.public_id];
+	if (
+		!original ||
+		!translated ||
+		entry.content_format !== "markdown" ||
+		entry.title !== original.title ||
+		entry.content !== original.content
+	) {
+		return entry;
+	}
+	const plainText = plainTextFromMarkdown(translated.content);
+	return {
+		...entry,
+		title: translated.title,
+		content: translated.content,
+		excerpt: excerptFromText(plainText),
+		word_count: countPlainText(plainText),
+		style: normalizeStyleRules(translated.style),
+	};
+}
+
 export function isValidPublicId(value: string): boolean {
 	return PUBLIC_ID_PATTERN.test(value);
 }
 
-export async function listPublicEntries(db: D1Database, limit = 100): Promise<Entry[]> {
+export async function listPublicEntries(
+	db: D1Database,
+	limit = 100,
+	locale: Locale = "zh",
+): Promise<Entry[]> {
 	const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 100);
 	const result = await db
 		.prepare(
@@ -111,7 +146,7 @@ export async function listPublicEntries(db: D1Database, limit = 100): Promise<En
 		)
 		.bind(safeLimit)
 		.all<EntryRow>();
-	return (result.results ?? []).map(rowToEntry);
+	return (result.results ?? []).map(rowToEntry).map((entry) => localizeEntry(entry, locale));
 }
 
 export async function listUserEntries(db: D1Database, userId: number): Promise<Entry[]> {
@@ -135,7 +170,11 @@ export async function countPublicEntries(db: D1Database): Promise<number> {
 	return Number(row?.count ?? 0);
 }
 
-export async function getEntryByPublicId(db: D1Database, publicId: string): Promise<Entry | null> {
+export async function getEntryByPublicId(
+	db: D1Database,
+	publicId: string,
+	locale: Locale = "zh",
+): Promise<Entry | null> {
 	if (!isValidPublicId(publicId)) return null;
 	const row = await db
 		.prepare(
@@ -146,7 +185,7 @@ export async function getEntryByPublicId(db: D1Database, publicId: string): Prom
 		)
 		.bind(publicId)
 		.first<EntryRow>();
-	return row ? rowToEntry(row) : null;
+	return row ? localizeEntry(rowToEntry(row), locale) : null;
 }
 
 /** Returns an entry only when it belongs to the given user, including private drafts. */

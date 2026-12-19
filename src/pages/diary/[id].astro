@@ -23,9 +23,9 @@ const [user, entry, allEntries] = await Promise.all([
 	getSessionUser(DB, Astro.request),
 	(async () => {
 		const id = Astro.params.id;
-		return id ? getEntryByPublicId(DB, id) : null;
+		return id ? getEntryByPublicId(DB, id, locale) : null;
 	})(),
-	listPublicEntries(DB, 100),
+	listPublicEntries(DB, 100, locale),
 ]);
 
 if (!entry) {
