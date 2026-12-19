@@ -93,15 +93,55 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 						<span class="locale-toggle__icon" aria-hidden="true">{locale === "zh" ? "文" : "A"}</span>
 						{t.layout.localeSwitch}
 					</button>
-					<label class="theme-switcher" title={t.layout.themeTitle}>
-						<span class="theme-switcher__icon" aria-hidden="true">◐</span>
-						<span class="visually-hidden">{t.layout.appearance}</span>
-						<select class="theme-select" data-theme-select aria-label={t.layout.appearance}>
-							<option value="system">{t.layout.themeSystem}</option>
-							<option value="light">{t.layout.themeLight}</option>
-							<option value="dark">{t.layout.themeDark}</option>
-						</select>
-					</label>
+					<div class="theme-switcher" data-theme-switcher>
+						<button
+							class="theme-switcher__trigger"
+							type="button"
+							data-theme-trigger
+							aria-haspopup="menu"
+							aria-expanded="false"
+							aria-controls="site-theme-menu"
+							aria-label={t.layout.themeTitle}
+							title={t.layout.themeTitle}
+						>
+							<span class="theme-switcher__icon" aria-hidden="true">◐</span>
+							<span class="theme-switcher__value" data-theme-value>{t.layout.themeSystem}</span>
+							<span class="theme-switcher__chevron" aria-hidden="true">▾</span>
+						</button>
+						<div
+							class="theme-menu"
+							id="site-theme-menu"
+							data-theme-menu
+							role="menu"
+							aria-label={t.layout.appearance}
+							hidden
+						>
+							<button
+								class="theme-menu__option"
+								type="button"
+								role="menuitemradio"
+								aria-checked="false"
+								tabindex="-1"
+								data-theme-option="system">{t.layout.themeSystem}</button
+							>
+							<button
+								class="theme-menu__option"
+								type="button"
+								role="menuitemradio"
+								aria-checked="false"
+								tabindex="-1"
+								data-theme-option="light">{t.layout.themeLight}</button
+							>
+							<button
+								class="theme-menu__option"
+								type="button"
+								role="menuitemradio"
+								aria-checked="false"
+								tabindex="-1"
+								data-theme-option="dark">{t.layout.themeDark}</button
+							>
+						</div>
+					</div>
 					{user ? (
 						<>
 							<a class="site-header__user" href="/studio/account" title={t.layout.accountSettings}>
@@ -148,7 +188,7 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 				const storageKey = "diary-theme";
 				const valid = ["system", "dark", "light"];
 				const media = window.matchMedia("(prefers-color-scheme: dark)");
-				const selects = Array.from(document.querySelectorAll("[data-theme-select]"));
+				const switchers = Array.from(document.querySelectorAll("[data-theme-switcher]"));
 				const readMode = () => {
 					try {
 						const saved = localStorage.getItem(storageKey);
@@ -165,18 +205,104 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 					root.style.colorScheme = dark ? "dark" : "light";
 					const meta = document.querySelector('meta[name="theme-color"]');
 					if (meta) meta.setAttribute("content", dark ? "#141413" : "#dfff2e");
-					selects.forEach((select) => {
-						if (select.value !== next) select.value = next;
+					switchers.forEach((switcher) => {
+						const trigger = switcher.querySelector("[data-theme-trigger]");
+						const value = switcher.querySelector("[data-theme-value]");
+						const options = Array.from(switcher.querySelectorAll("[data-theme-option]"));
+						const current = options.find((option) => option.dataset.themeOption === next);
+						options.forEach((option) => {
+							option.setAttribute(
+								"aria-checked",
+								option.dataset.themeOption === next ? "true" : "false",
+							);
+						});
+						if (current && value) value.textContent = current.textContent.trim();
+						if (trigger) trigger.dataset.currentMode = next;
 					});
 				};
 				apply(readMode());
-				selects.forEach((select) => {
-					select.addEventListener("change", () => {
-						const next = valid.includes(select.value) ? select.value : "system";
+				switchers.forEach((switcher) => {
+					const trigger = switcher.querySelector("[data-theme-trigger]");
+					const menu = switcher.querySelector("[data-theme-menu]");
+					const options = Array.from(switcher.querySelectorAll("[data-theme-option]"));
+					if (!trigger || !menu) return;
+					const isOpen = () => !menu.hidden;
+					const focusOption = (index) => {
+						if (!options.length) return;
+						const bounded = (index + options.length) % options.length;
+						options[bounded].focus();
+					};
+					const closeMenu = (returnFocus = false) => {
+						if (!isOpen()) return;
+						menu.hidden = true;
+						trigger.setAttribute("aria-expanded", "false");
+						if (returnFocus) trigger.focus();
+					};
+					const openMenu = (focus = "selected") => {
+						if (isOpen()) return;
+						menu.hidden = false;
+						trigger.setAttribute("aria-expanded", "true");
+						const selected = options.findIndex(
+							(option) => option.getAttribute("aria-checked") === "true",
+						);
+						if (focus === "last") focusOption(options.length - 1);
+						else if (focus === "first") focusOption(0);
+						else focusOption(selected >= 0 ? selected : 0);
+					};
+					const setMode = (mode) => {
+						const next = valid.includes(mode) ? mode : "system";
 						try {
 							localStorage.setItem(storageKey, next);
 						} catch {}
 						apply(next);
+					};
+					trigger.addEventListener("click", () => {
+						if (isOpen()) closeMenu();
+						else openMenu();
+					});
+					trigger.addEventListener("keydown", (event) => {
+						if (event.key === "ArrowDown") {
+							event.preventDefault();
+							openMenu("selected");
+						} else if (event.key === "ArrowUp") {
+							event.preventDefault();
+							openMenu("last");
+						} else if (event.key === "Escape" && isOpen()) {
+							event.preventDefault();
+							closeMenu();
+						}
+					});
+					menu.addEventListener("keydown", (event) => {
+						const current = options.indexOf(document.activeElement);
+						if (event.key === "ArrowDown") {
+							event.preventDefault();
+							focusOption(current + 1);
+						} else if (event.key === "ArrowUp") {
+							event.preventDefault();
+							focusOption(current - 1);
+						} else if (event.key === "Home") {
+							event.preventDefault();
+							focusOption(0);
+						} else if (event.key === "End") {
+							event.preventDefault();
+							focusOption(options.length - 1);
+						} else if (event.key === "Escape") {
+							event.preventDefault();
+							closeMenu(true);
+						} else if (event.key === "Tab") {
+							closeMenu();
+						}
+					});
+					options.forEach((option) => {
+						option.addEventListener("click", () => {
+							const next = option.dataset.themeOption;
+							if (!next) return;
+							setMode(next);
+							closeMenu(true);
+						});
+					});
+					document.addEventListener("pointerdown", (event) => {
+						if (isOpen() && !switcher.contains(event.target)) closeMenu();
 					});
 				});
 				const onSystemChange = () => {
