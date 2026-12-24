@@ -182,28 +182,46 @@ html.is-scrolled .site-header {
 	}
 }
 
-/* ---- Hero spotlight ---- */
-.hero::after {
-	content: "";
-	position: absolute;
+/* ---- Site-wide cursor glow (follows the mouse on every page) ---- */
+.cursor-glow {
+	position: fixed;
 	inset: 0;
-	z-index: -1;
+	z-index: 60;
+	overflow: hidden;
 	pointer-events: none;
 	opacity: 0;
-	transition: opacity 0.35s ease;
-	background: radial-gradient(
-		460px circle at var(--spot-x, 62%) var(--spot-y, 30%),
-		rgba(223, 255, 46, 0.55),
-		rgba(255, 159, 243, 0.22) 40%,
-		transparent 70%
-	);
+	transition: opacity 0.45s ease;
+	mix-blend-mode: normal;
 }
 
-html[data-theme="dark"] .hero::after {
+.cursor-glow::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 760px;
+	height: 760px;
+	margin: -380px 0 0 -380px;
+	border-radius: 50%;
 	background: radial-gradient(
-		460px circle at var(--spot-x, 62%) var(--spot-y, 30%),
-		rgba(223, 255, 46, 0.16),
-		rgba(72, 219, 251, 0.08) 42%,
+		circle,
+		rgba(223, 255, 46, 0.42),
+		rgba(255, 159, 243, 0.2) 38%,
+		transparent 70%
+	);
+	transform: translate3d(var(--glow-x, 50vw), var(--glow-y, 40vh), 0);
+	will-change: transform;
+}
+
+.cursor-glow.is-active {
+	opacity: 0.95;
+}
+
+html[data-theme="dark"] .cursor-glow::before {
+	background: radial-gradient(
+		circle,
+		rgba(223, 255, 46, 0.24),
+		rgba(72, 219, 251, 0.14) 40%,
 		transparent 70%
 	);
 }
@@ -258,15 +276,6 @@ html[data-theme="dark"] .hero::after {
 }
 .memo-card:hover .memo-card__dots span:nth-child(5) {
 	transform: translateY(-4px) rotate(-8deg);
-}
-
-/* ---- Marquee pause on hover ---- */
-.marquee__track {
-	will-change: transform;
-}
-
-.marquee:hover .marquee__track {
-	animation-play-state: paused;
 }
 
 /* ---- Section heading highlight spring ---- */
@@ -491,10 +500,6 @@ html[data-theme="dark"] .hero::after {
 }
 
 @media (hover: hover) and (pointer: fine) {
-	.hero:hover::after {
-		opacity: 0.9;
-	}
-
 	.diary-card:hover {
 		transform: translate(-4px, -5px) rotate(0deg) perspective(900px) rotateX(var(--rx, 0deg))
 			rotateY(var(--ry, 0deg));
@@ -531,5 +536,9 @@ html[data-theme="dark"] .hero::after {
 	.reveal {
 		opacity: 1;
 		translate: none;
+	}
+
+	.cursor-glow {
+		display: none;
 	}
 }

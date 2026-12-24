@@ -1,6 +1,6 @@
 /**
  * Firefly-Diary — local delight layer.
- * Adds scroll progress, scroll-reveal, hero spotlight and diary-card tilt.
+ * Adds scroll progress, scroll-reveal, a site-wide cursor glow and diary-card tilt.
  * Everything here is progressive enhancement: content stays readable without JS,
  * and nothing moves when the visitor prefers reduced motion.
  */
@@ -99,35 +99,49 @@ function setupReveal(): void {
 	});
 }
 
-function setupHeroSpotlight(): void {
+function setupGlobalSpotlight(): void {
 	if (!finePointer || reduceMotion) return;
-	const hero = document.querySelector<HTMLElement>(".hero");
-	if (!hero) return;
+	const glow = document.querySelector<HTMLElement>(".cursor-glow");
+	if (!glow) return;
 
 	let frame = 0;
 	let clientX = 0;
 	let clientY = 0;
+	let active = false;
 
 	const paint = () => {
 		frame = 0;
-		const rect = hero.getBoundingClientRect();
-		if (!rect.width || !rect.height) return;
-		const x = ((clientX - rect.left) / rect.width) * 100;
-		const y = ((clientY - rect.top) / rect.height) * 100;
-		hero.style.setProperty("--spot-x", `${x.toFixed(2)}%`);
-		hero.style.setProperty("--spot-y", `${y.toFixed(2)}%`);
+		glow.style.setProperty("--glow-x", `${clientX.toFixed(1)}px`);
+		glow.style.setProperty("--glow-y", `${clientY.toFixed(1)}px`);
 	};
 
-	hero.addEventListener(
+	const show = () => {
+		if (active) return;
+		active = true;
+		glow.classList.add("is-active");
+	};
+
+	const hide = () => {
+		if (!active) return;
+		active = false;
+		glow.classList.remove("is-active");
+	};
+
+	window.addEventListener(
 		"pointermove",
 		(event) => {
 			if (event.pointerType !== "mouse") return;
 			clientX = event.clientX;
 			clientY = event.clientY;
+			show();
 			if (!frame) frame = window.requestAnimationFrame(paint);
 		},
 		{ passive: true },
 	);
+
+	document.addEventListener("mouseleave", hide);
+	document.documentElement.addEventListener("mouseleave", hide);
+	window.addEventListener("blur", hide);
 }
 
 function setupCardTilt(): void {
@@ -176,7 +190,7 @@ function setupCardTilt(): void {
 function init(): void {
 	setupScrollProgress();
 	setupReveal();
-	setupHeroSpotlight();
+	setupGlobalSpotlight();
 	setupCardTilt();
 }
 

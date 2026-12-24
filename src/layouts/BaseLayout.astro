@@ -31,7 +31,7 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 		<meta name="generator" content={Astro.generator} />
 		<title>{fullTitle}</title>
 		<meta name="description" content={description} />
-		<meta name="theme-color" content="#dfff2e" />
+		<meta name="theme-color" content="#f5f0e6" />
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content={siteName} />
 		<meta property="og:title" content={fullTitle} />
@@ -59,6 +59,7 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 	<body class={bodyClass}>
 		<a class="skip-link" href="#main-content">{t.layout.skip}</a>
 		<div class="scroll-progress" aria-hidden="true"><span data-scroll-progress-bar></span></div>
+		<div class="cursor-glow" aria-hidden="true"></div>
 
 		<header class="site-header">
 			<div class="site-header__inner">
@@ -207,7 +208,7 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 					root.dataset.theme = dark ? "dark" : "light";
 					root.style.colorScheme = dark ? "dark" : "light";
 					const meta = document.querySelector('meta[name="theme-color"]');
-					if (meta) meta.setAttribute("content", dark ? "#141413" : "#dfff2e");
+					if (meta) meta.setAttribute("content", dark ? "#12110e" : "#f5f0e6");
 					switchers.forEach((switcher) => {
 						const trigger = switcher.querySelector("[data-theme-trigger]");
 						const value = switcher.querySelector("[data-theme-value]");
