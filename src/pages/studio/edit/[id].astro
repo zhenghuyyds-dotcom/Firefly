@@ -35,7 +35,7 @@ const initialHtml = entry
 {entry ? (
 	<BaseLayout
 		title={t.common.editEntryTitle.replace("{title}", displayEntryTitle(entry.title, entry.excerpt, locale))}
-		description={t.diaryDetail.richHint}
+		description={t.editor.editKicker}
 		user={user}
 		active="studio"
 	>
@@ -50,7 +50,6 @@ const initialHtml = entry
 				folder_id: entry.folder_id,
 				paper_color: entry.paper_color,
 				style: entry.style,
-				status: entry.status,
 				created_at: entry.created_at,
 				updated_at: entry.updated_at,
 			}}

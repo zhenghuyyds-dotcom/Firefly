@@ -35,7 +35,7 @@ for (const color of [
 
 <a
 	class="diary-card"
-	href={`/diary/${entry.public_id}`}
+	href={`/studio/edit/${entry.public_id}`}
 	style={paperStyle}
 	aria-label={t.common.readEntry.replace("{author}", authorName).replace("{title}", title)}
 >
@@ -45,7 +45,7 @@ for (const color of [
 			<span>
 				{authorName} · {entry.diary_date
 					? formatDiaryDate(entry.diary_date, locale)
-					: formatDate(entry.published_at, "short", locale)}{entry.weather ? ` · ${entry.weather}` : ""}
+					: formatDate(entry.created_at, "short", locale)}{entry.weather ? ` · ${entry.weather}` : ""}
 			</span>
 		</div>
 		<h3 class="diary-card__title">{title}</h3>
@@ -58,7 +58,7 @@ for (const color of [
 	<div class="diary-card__foot">
 		<span>{t.card.openPage}</span>
 		<span class="diary-card__more">
-			<small>{formatDate(entry.published_at, "numeric", locale)}</small>
+			<small>{formatDate(entry.created_at, "numeric", locale)}</small>
 			<i aria-hidden="true">→</i>
 		</span>
 	</div>

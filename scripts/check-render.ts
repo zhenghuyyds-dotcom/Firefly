@@ -138,6 +138,9 @@ const noMetadata = validateEntryFields({ content: "不传标题日期天气" });
 assert.equal(noMetadata.title, "");
 assert.equal(noMetadata.diary_date, "");
 assert.equal(noMetadata.weather, "");
+// Visibility is no longer client-controlled: a forged status is ignored.
+const forgedStatus = validateEntryFields({ content: "x", status: "published" });
+assert.equal("status" in forgedStatus, false);
 
 const withMetadata = validateEntryFields({
   title: "  周末散步  ",

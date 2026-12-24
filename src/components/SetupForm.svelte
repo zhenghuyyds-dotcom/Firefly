@@ -20,8 +20,7 @@ let submitting = $state(false);
 function safeTarget(value: string): string {
 	return value === "/studio" ||
 		value.startsWith("/studio/") ||
-		value.startsWith("/studio?") ||
-		value.startsWith("/diary/")
+		value.startsWith("/studio?")
 		? value
 		: "/studio";
 }

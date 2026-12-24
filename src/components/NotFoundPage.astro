@@ -24,7 +24,7 @@ const resolvedMessage = message ?? t.notFound.message;
 			<p>{resolvedMessage}</p>
 			<div style="display:flex;justify-content:center;flex-wrap:wrap;gap:12px;">
 				<a class="btn btn--primary" href="/">{t.notFound.home} <span aria-hidden="true">→</span></a>
-				<a class="btn btn--ghost" href="/diary/">{t.notFound.openDiary}</a>
+				<a class="btn btn--ghost" href="/studio">{t.notFound.openDiary}</a>
 				{user && <a class="btn btn--ghost" href="/studio">{t.notFound.backPrivate}</a>}
 			</div>
 		</div>

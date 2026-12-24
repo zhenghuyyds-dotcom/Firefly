@@ -27,7 +27,6 @@ type DeskEntry = {
 	search_text: string;
 	word_count: number;
 	paper_color: string;
-	status: "published" | "private";
 	created_at: string;
 	updated_at: string;
 };
@@ -616,9 +615,6 @@ async function logout() {
 						>
 						<div class="desk-item__body">
 							<div class="desk-item__top">
-								<span class="status-pill" class:status-pill--private={entry.status === "private"}>
-									{entry.status === "private" ? t.privatePill : t.publicPill}
-								</span>
 								<span class="desk-folder-tag">
 									<svg viewBox="0 0 24 20" width="14" height="12" aria-hidden="true">
 										<path d="M1 3.5h8.2l2.1 2.6H23v11.4H1z" fill="currentColor"></path>
@@ -649,14 +645,6 @@ async function logout() {
 						</div>
 						<div class="desk-item__actions">
 							<a class="btn btn--small btn--primary" href={`/studio/edit/${entry.public_id}`}>{t.edit}</a>
-							{#if entry.status === "published"}
-								<a
-									class="btn btn--small btn--ghost"
-									href={`/diary/${entry.public_id}`}
-									target="_blank"
-									rel="noopener">{t.view}</a
-								>
-							{/if}
 							{#if pendingDelete === entry.public_id}
 								<div class="delete-confirm" role="alertdialog" aria-label={t.deleteConfirmAria}>
 									<span>{t.deleteConfirmText}</span>

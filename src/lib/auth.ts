@@ -1,4 +1,3 @@
-import { ensureSampleContent } from "./entries";
 import { AppError, clientIp, getCookie } from "./http";
 
 export const SESSION_COOKIE = "firefly_session";
@@ -190,7 +189,6 @@ export async function setupOwner(
 		if (await isSetupRequired(db)) throw error;
 		throw new AppError(409, "站点已经完成初始化，请直接登录。");
 	}
-	await ensureSampleContent(db);
 	await db.prepare("UPDATE entries SET user_id = 1 WHERE user_id IS NULL").run();
 	const token = await createSession(db, 1);
 	return { token, user: { id: 1, username } };

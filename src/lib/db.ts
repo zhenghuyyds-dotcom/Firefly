@@ -66,13 +66,14 @@ CREATE TABLE IF NOT EXISTS entries (
   word_count INTEGER NOT NULL DEFAULT 0,
   paper_color TEXT NOT NULL DEFAULT '#fffdf5',
   style_json TEXT NOT NULL DEFAULT '{"textColors":[],"highlights":[],"fontStyles":[]}',
-  status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'private')),
+  -- Legacy visibility columns: every entry is private to its owner; status is
+  -- kept (always 'private') so existing databases need no destructive rebuild.
+  status TEXT NOT NULL DEFAULT 'private' CHECK (status IN ('published', 'private')),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   published_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_entries_public ON entries(status, published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_entries_owner ON entries(user_id, updated_at DESC);
 `;
 
@@ -82,6 +83,7 @@ export function getRuntimeEnv(): { DB: D1Database; SETUP_CODE?: string } {
 
 let schemaPromise: Promise<void> | null = null;
 const MULTIUSER_MIGRATION_KEY = "schema_multiuser_v2";
+const PRIVATE_ONLY_MIGRATION_KEY = "entries_private_only_v1";
 
 // D1's exec() splits on newlines, so multi-line CREATE TABLE statements must go
 // through prepared statements (batched in one round-trip) instead.
@@ -186,6 +188,25 @@ async function ensureEntriesMetadata(db: D1Database): Promise<void> {
 	}
 }
 
+// Public diaries were removed: normalise any legacy 'published' rows to private
+// and drop the old public-listing index. Runs once, guarded by a settings row.
+async function ensureEntriesPrivateOnly(db: D1Database): Promise<void> {
+	const claim = await db
+		.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, '1')")
+		.bind(PRIVATE_ONLY_MIGRATION_KEY)
+		.run();
+	if (Number(claim.meta.changes ?? 0) === 0) return;
+	try {
+		await db.batch([
+			db.prepare("UPDATE entries SET status = 'private' WHERE status <> 'private'"),
+			db.prepare("DROP INDEX IF EXISTS idx_entries_public"),
+		]);
+	} catch (error) {
+		await db.prepare("DELETE FROM settings WHERE key = ?").bind(PRIVATE_ONLY_MIGRATION_KEY).run();
+		throw error;
+	}
+}
+
 export async function ensureSchema(db: D1Database): Promise<void> {
 	if (!schemaPromise) {
 		schemaPromise = db
@@ -193,6 +214,7 @@ export async function ensureSchema(db: D1Database): Promise<void> {
 			.then(() => rebuildUsersTable(db))
 			.then(() => ensureEntriesContentFormat(db))
 			.then(() => ensureEntriesMetadata(db))
+			.then(() => ensureEntriesPrivateOnly(db))
 			.then(() => undefined)
 			.catch((error: unknown) => {
 				schemaPromise = null;

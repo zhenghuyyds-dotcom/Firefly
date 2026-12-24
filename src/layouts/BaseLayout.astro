@@ -8,7 +8,7 @@ interface Props {
 	title: string;
 	description?: string;
 	user?: HeaderUser;
-	active?: "home" | "diary" | "about" | "studio" | "login" | "";
+	active?: "home" | "about" | "studio" | "login" | "";
 	bodyClass?: string;
 }
 
@@ -70,7 +70,6 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 
 				<nav class="site-nav" aria-label={t.layout.navAria}>
 					<a class="site-nav__link" href="/" aria-current={active === "home" ? "page" : undefined}>{t.layout.navHome}</a>
-					<a class="site-nav__link" href="/diary/" aria-current={active === "diary" ? "page" : undefined}>{t.layout.navDiary}</a>
 					<a class="site-nav__link" href="/about/" aria-current={active === "about" ? "page" : undefined}>{t.layout.navAbout}</a>
 					<a
 						class="site-nav__link site-nav__link--desk"
@@ -172,7 +171,6 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 				</div>
 				<nav class="site-footer__links" aria-label={t.layout.footerNavAria}>
 					<a href="/">{t.layout.navHome}</a>
-					<a href="/diary/">{t.layout.navDiary}</a>
 					<a href="/about/">{t.layout.navAbout}</a>
 					<a href={user ? "/studio" : "/login"}>{user ? t.layout.navPrivate : t.layout.navLogin}</a>
 				</nav>

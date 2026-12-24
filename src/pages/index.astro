@@ -2,7 +2,7 @@
 import DiaryCard from "@/components/DiaryCard.astro";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser, isSetupRequired } from "@/lib/auth";
-import { countPublicEntries, listPublicEntries } from "@/lib/entries";
+import { listUserEntries } from "@/lib/entries";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
@@ -11,13 +11,15 @@ await ensureSchema(DB);
 const locale = getLocaleFromRequest(Astro.request);
 const t = getDictionary(locale);
 
-const [user, allEntries, totalCount, setupRequired] = await Promise.all([
+const [user, setupRequired] = await Promise.all([
 	getSessionUser(DB, Astro.request),
-	listPublicEntries(DB, 100, locale),
-	countPublicEntries(DB),
 	isSetupRequired(DB),
 ]);
-const latest = allEntries.slice(0, 6);
+// Diaries are private to their owner: the homepage only ever shows the signed-in
+// user's own recent entries and never queries other accounts' content.
+const myEntries = user ? await listUserEntries(DB, user.id) : [];
+const latest = myEntries.slice(0, 6);
+const totalCount = myEntries.length;
 const writeHref = user ? "/studio/new" : setupRequired ? "/setup" : "/register";
 const writeLabel = user
 	? t.writeLabels.loggedIn
@@ -58,10 +60,13 @@ const writeLabel = user
 				</p>
 
 				<div class="hero__actions">
-					<a class="btn btn--primary btn--big" href="#latest">
-						{t.home.openDiary} <span aria-hidden="true">↓</span>
+					<a class="btn btn--primary btn--big" href={writeHref}>
+						{writeLabel} <span aria-hidden="true">✎</span>
 					</a>
-					<a class="btn btn--ghost btn--big" href={writeHref}>{writeLabel} <span aria-hidden="true">✎</span></a>
+					<a class="btn btn--ghost btn--big" href={user ? "#latest" : "/about/"}>
+						{user ? t.home.openDiary : t.layout.navAbout}
+						<span aria-hidden="true">{user ? "↓" : "→"}</span>
+					</a>
 				</div>
 
 				<p class="hero__note">
@@ -169,7 +174,7 @@ const writeLabel = user
 				<span class="section-head__meta">{t.home.latestMetaPrefix}{totalCount}{t.home.latestMetaSuffix}</span>
 			</div>
 
-			{latest.length > 0 ? (
+			{user && latest.length > 0 ? (
 				<div class="diary-grid">
 					{latest.map((entry) => <DiaryCard entry={entry} locale={locale} />)}
 				</div>
@@ -177,16 +182,16 @@ const writeLabel = user
 				<div class="empty-state">
 					<div class="empty-state__face" aria-hidden="true">:)</div>
 					<h3>{t.home.emptyTitle}</h3>
-					<p>{setupRequired ? t.home.emptyTextSetup : t.home.emptyTextGuest}</p>
-					<a class="btn btn--primary" href={setupRequired ? "/setup" : writeHref}>
-						{setupRequired ? t.writeLabels.setupCta : writeLabel} <span aria-hidden="true">→</span>
+					<p>{setupRequired ? t.home.emptyTextSetup : user ? t.home.emptyTextLogged : t.home.emptyTextGuest}</p>
+					<a class="btn btn--primary" href={writeHref}>
+						{user ? t.writeLabels.newEntry : setupRequired ? t.writeLabels.setupCta : t.writeLabels.guest} <span aria-hidden="true">→</span>
 					</a>
 				</div>
 			)}
 
-			{allEntries.length > 6 && (
+			{user && myEntries.length > 6 && (
 				<div style="display:flex;justify-content:center;margin-top:38px;">
-					<a class="btn btn--ghost btn--big" href="/diary/">
+					<a class="btn btn--ghost btn--big" href="/studio">
 						{t.home.openAllPrefix}{totalCount}{t.home.openAllSuffix} <span aria-hidden="true">→</span>
 					</a>
 				</div>
@@ -225,7 +230,7 @@ const writeLabel = user
 			</div>
 			<div class="cta-banner__actions">
 				<a class="btn btn--secondary btn--big" href={writeHref}>{writeLabel} <span aria-hidden="true">→</span></a>
-				<a class="btn btn--ghost btn--big" href="/diary/">{t.home.ctaSecondary}</a>
+				<a class="btn btn--ghost btn--big" href="/studio">{t.home.ctaSecondary}</a>
 			</div>
 		</section>
 	</div>

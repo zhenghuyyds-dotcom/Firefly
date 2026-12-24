@@ -3,15 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-	countPlainText,
 	displayEntryTitle,
-	excerptFromText,
 	formatDate,
-	formatDateTime,
 	formatDiaryDate,
-	plainTextFromMarkdown,
 } from "../src/lib/format";
-import { type Entry, localizeEntry } from "../src/lib/entries";
 import { AppError, errorResponse } from "../src/lib/http";
 import {
 	getDictionary,
@@ -20,9 +15,6 @@ import {
 	translateApiError,
 	type Locale,
 } from "../src/lib/i18n";
-import { renderMarkdown } from "../src/lib/markdown";
-import { ENGLISH_SAMPLE_ENTRIES, SAMPLE_ENTRIES } from "../src/lib/sample";
-import { normalizeStyleRules } from "../src/lib/style-rules";
 
 const zh = getDictionary("zh");
 const en = getDictionary("en");
@@ -180,51 +172,6 @@ try {
 	console.error = originalConsoleError;
 }
 
-assert.equal(Object.keys(ENGLISH_SAMPLE_ENTRIES).length, SAMPLE_ENTRIES.length);
-for (const sample of SAMPLE_ENTRIES) {
-	const translation = ENGLISH_SAMPLE_ENTRIES[sample.public_id];
-	assert.ok(translation, `Missing English built-in sample: ${sample.public_id}`);
-	assert.doesNotMatch(translation.title, /[\u3400-\u9fff\uf900-\ufaff]/);
-	assert.doesNotMatch(translation.content, /[\u3400-\u9fff\uf900-\ufaff]/);
-
-	const plainText = plainTextFromMarkdown(sample.content);
-	const base: Entry = {
-		id: 1,
-		user_id: 1,
-		author_name: "sample-author",
-		public_id: sample.public_id,
-		title: sample.title,
-		content: sample.content,
-		content_format: "markdown",
-		diary_date: "",
-		weather: "",
-		folder_id: null,
-		excerpt: excerptFromText(plainText),
-		word_count: countPlainText(plainText),
-		paper_color: sample.paper_color,
-		style: normalizeStyleRules(sample.style),
-		status: "published",
-		created_at: "2026-12-19T00:00:00.000Z",
-		updated_at: "2026-12-19T00:00:00.000Z",
-		published_at: "2026-12-19T00:00:00.000Z",
-	};
-
-	const localized = localizeEntry(base, "en");
-	assert.equal(localized.title, translation.title);
-	assert.equal(localized.content, translation.content);
-	assert.doesNotMatch(localized.excerpt, /[\u3400-\u9fff\uf900-\ufaff]/);
-	assert.ok(localized.word_count > 10, `English sample word count: ${sample.public_id}`);
-	assert.ok(localized.style.textColors.length > 0 && localized.style.highlights.length > 0);
-	const localizedHtml = renderMarkdown(localized.content, localized.style);
-	assert.doesNotMatch(localizedHtml, /[\u3400-\u9fff\uf900-\ufaff]/);
-	assert.match(localizedHtml, /data-ff=/);
-	assert.match(localizedHtml, /style="[^"]*(?:color|background-color):/);
-
-	assert.equal(localizeEntry(base, "zh").title, sample.title);
-	assert.equal(localizeEntry({ ...base, title: "My own title" }, "en").title, "My own title");
-	assert.equal(localizeEntry({ ...base, public_id: "user-written-entry" }, "en").title, sample.title);
-}
-
 console.log(
-	`OK: ${zhLeaves.size} dictionary entries, ${apiMessages.size} API error messages, ${SAMPLE_ENTRIES.length} bilingual sample entries, cookie and date localization.`,
+	`OK: ${zhLeaves.size} dictionary entries, ${apiMessages.size} API error messages, cookie and date localization.`,
 );

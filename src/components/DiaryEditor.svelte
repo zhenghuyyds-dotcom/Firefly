@@ -12,7 +12,6 @@ import {
 	normalizeHexColor,
 } from "@/lib/palette";
 
-type EditorStatus = "published" | "private";
 type EditorEntry = {
 	public_id: string;
 	title: string;
@@ -22,7 +21,6 @@ type EditorEntry = {
 	weather?: string;
 	folder_id?: number | null;
 	paper_color: string;
-	status: EditorStatus;
 	created_at: string;
 	updated_at: string;
 };
@@ -88,7 +86,6 @@ function makeSnapshot(
 	weather: string,
 	folderValue: string,
 	paper: string,
-	status: EditorStatus,
 ): string {
 	return JSON.stringify({
 		title,
@@ -97,7 +94,6 @@ function makeSnapshot(
 		folderValue,
 		content: html,
 		paperColor: paper,
-		status,
 	});
 }
 
@@ -108,7 +104,6 @@ const initial = untrack(() => ({
 	weather: entry?.weather ?? "",
 	folderId: entry?.folder_id ?? initialFolderId ?? null,
 	paperColor: entry?.paper_color ?? "#fffdf5",
-	status: (entry?.status ?? "published") as EditorStatus,
 	html: initialHtml ?? "",
 	updatedAt: entry?.updated_at ?? null,
 }));
@@ -118,7 +113,6 @@ let entryDate = $state(initial.diaryDate);
 let weather = $state(initial.weather);
 let folderValue = $state(initial.folderId !== null ? String(initial.folderId) : "");
 let paperColor = $state(initial.paperColor);
-let status = $state<EditorStatus>(initial.status);
 let savedId = $state<string | null>(initial.id);
 let lastSavedAt = $state<string | null>(initial.updatedAt);
 let contentHtml = $state(initial.html);
@@ -131,7 +125,6 @@ let savedSnapshot = $state(
 		initial.weather,
 		folderValue,
 		initial.paperColor,
-		initial.status,
 	),
 );
 let saving = $state(false);
@@ -170,7 +163,7 @@ let savedRange: Range | null = null;
 let updateFrame: number | null = null;
 
 let currentSnapshot = $derived(
-	makeSnapshot(contentHtml, title, entryDate, weather, folderValue, paperColor, status),
+	makeSnapshot(contentHtml, title, entryDate, weather, folderValue, paperColor),
 );
 let dirty = $derived(currentSnapshot !== savedSnapshot);
 let wordCount = $derived(countWords(plainText));
@@ -1011,7 +1004,6 @@ async function save(): Promise<void> {
 				weather: weather.trim(),
 				folder_id: folderValue ? Number(folderValue) : null,
 				paper_color: paperColor,
-				status,
 				style: { textColors: [], highlights: [], fontStyles: [] },
 			}),
 		});
@@ -1031,7 +1023,6 @@ async function save(): Promise<void> {
 		folderValue =
 			saved.folder_id !== null && saved.folder_id !== undefined ? String(saved.folder_id) : "";
 		paperColor = saved.paper_color;
-		status = saved.status;
 		savedId = saved.public_id;
 		lastSavedAt = saved.updated_at;
 		if (editorEl) {
@@ -1047,7 +1038,6 @@ async function save(): Promise<void> {
 			weather,
 			folderValue,
 			saved.paper_color,
-			saved.status,
 		);
 		if (wasNew) {
 			window.history.replaceState({}, "", `/studio/edit/${saved.public_id}`);
@@ -1112,7 +1102,6 @@ onMount(() => {
 				weather,
 				folderValue,
 				paperColor,
-				status,
 			);
 		}
 	}
@@ -1152,15 +1141,6 @@ onMount(() => {
 				<span class="dirty-chip__dot" aria-hidden="true"></span>
 				{dirty ? t.dirty : t.synced}
 			</span>
-			{#if savedId && status === "published"}
-				<a
-					class="btn btn--small btn--ghost"
-					href={`/diary/${savedId}`}
-					target="_blank"
-					rel="noopener"
-					onclick={confirmLeave}>{t.viewEntry}</a
-				>
-			{/if}
 			<button
 				class="btn btn--small btn--primary editor-save-btn"
 				type="button"
@@ -1174,28 +1154,6 @@ onMount(() => {
 
 	<section class="editor-meta" aria-label={t.metaAria}>
 		<div class="editor-meta__bottom">
-			<div class="status-toggle" aria-label={t.statusGroupAria}>
-				<button
-					class="status-option"
-					class:status-option--active={status === "published"}
-					type="button"
-					aria-pressed={status === "published"}
-					onclick={() => (status = "published")}
-				>
-					<span class="status-option__dot" aria-hidden="true"></span>
-					<span><strong>{t.publicLabel}</strong><small>{t.publicHint}</small></span>
-				</button>
-				<button
-					class="status-option"
-					class:status-option--active={status === "private"}
-					type="button"
-					aria-pressed={status === "private"}
-					onclick={() => (status = "private")}
-				>
-					<span class="status-option__lock" aria-hidden="true">◇</span>
-					<span><strong>{t.privateLabel}</strong><small>{t.privateHint}</small></span>
-				</button>
-			</div>
 			<label class="folder-picker" title={t.folderPickerTitle}>
 				<span class="folder-picker__icon" aria-hidden="true">
 					<svg viewBox="0 0 20 16" width="16" height="13">

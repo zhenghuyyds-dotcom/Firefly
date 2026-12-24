@@ -1,8 +1,6 @@
 import {
 	countPlainText,
-	countWords,
 	excerptFromText,
-	makeExcerpt,
 	makePublicId,
 	normalizeDiaryDate,
 	plainTextFromHtml,
@@ -10,12 +8,9 @@ import {
 } from "./format";
 import { getOwnedFolder, normalizeFolderId } from "./folders";
 import { AppError } from "./http";
-import type { Locale } from "./i18n";
 import { normalizePaperColor } from "./palette";
-import { ENGLISH_SAMPLE_ENTRIES, SAMPLE_ENTRIES } from "./sample";
 import { type CleanStyleRules, normalizeStyleRules } from "./style-rules";
 
-export type EntryStatus = "published" | "private";
 export type EntryContentFormat = "markdown" | "html";
 
 export type Entry = {
@@ -33,10 +28,8 @@ export type Entry = {
 	word_count: number;
 	paper_color: string;
 	style: CleanStyleRules;
-	status: EntryStatus;
 	created_at: string;
 	updated_at: string;
-	published_at: string;
 };
 
 type EntryRow = {
@@ -54,10 +47,8 @@ type EntryRow = {
 	word_count: number | string;
 	paper_color: string;
 	style_json: string;
-	status: string;
 	created_at: string;
 	updated_at: string;
-	published_at: string;
 };
 
 const PUBLIC_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -88,40 +79,8 @@ function rowToEntry(row: EntryRow): Entry {
 		word_count: Number(row.word_count),
 		paper_color: normalizePaperColor(row.paper_color),
 		style: parseStyleJson(row.style_json),
-		status: row.status === "private" ? "private" : "published",
 		created_at: row.created_at,
 		updated_at: row.updated_at,
-		published_at: row.published_at,
-	};
-}
-
-/**
- * Built-in sample entries exist in the database in Chinese for new installs.
- * Show their English editions on English pages, but only while the stored
- * sample is still the untouched original. Anything the owner edits is treated
- * as normal user content and is never replaced.
- */
-export function localizeEntry(entry: Entry, locale: Locale): Entry {
-	if (locale !== "en") return entry;
-	const original = SAMPLE_ENTRIES.find((sample) => sample.public_id === entry.public_id);
-	const translated = ENGLISH_SAMPLE_ENTRIES[entry.public_id];
-	if (
-		!original ||
-		!translated ||
-		entry.content_format !== "markdown" ||
-		entry.title !== original.title ||
-		entry.content !== original.content
-	) {
-		return entry;
-	}
-	const plainText = plainTextFromMarkdown(translated.content);
-	return {
-		...entry,
-		title: translated.title,
-		content: translated.content,
-		excerpt: excerptFromText(plainText),
-		word_count: countPlainText(plainText),
-		style: normalizeStyleRules(translated.style),
 	};
 }
 
@@ -129,26 +88,7 @@ export function isValidPublicId(value: string): boolean {
 	return PUBLIC_ID_PATTERN.test(value);
 }
 
-export async function listPublicEntries(
-	db: D1Database,
-	limit = 100,
-	locale: Locale = "zh",
-): Promise<Entry[]> {
-	const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 100);
-	const result = await db
-		.prepare(
-			`SELECT e.*, u.username AS author_name
-       FROM entries e
-       LEFT JOIN users u ON u.id = e.user_id
-       WHERE e.status = 'published'
-       ORDER BY e.published_at DESC, e.id DESC
-       LIMIT ?`,
-		)
-		.bind(safeLimit)
-		.all<EntryRow>();
-	return (result.results ?? []).map(rowToEntry).map((entry) => localizeEntry(entry, locale));
-}
-
+/** Lists entries owned by the given user. Every diary is private to its owner. */
 export async function listUserEntries(db: D1Database, userId: number): Promise<Entry[]> {
 	const result = await db
 		.prepare(
@@ -163,32 +103,7 @@ export async function listUserEntries(db: D1Database, userId: number): Promise<E
 	return (result.results ?? []).map(rowToEntry);
 }
 
-export async function countPublicEntries(db: D1Database): Promise<number> {
-	const row = await db
-		.prepare("SELECT COUNT(*) AS count FROM entries WHERE status = 'published'")
-		.first<{ count: number | string }>();
-	return Number(row?.count ?? 0);
-}
-
-export async function getEntryByPublicId(
-	db: D1Database,
-	publicId: string,
-	locale: Locale = "zh",
-): Promise<Entry | null> {
-	if (!isValidPublicId(publicId)) return null;
-	const row = await db
-		.prepare(
-			`SELECT e.*, u.username AS author_name
-       FROM entries e
-       LEFT JOIN users u ON u.id = e.user_id
-       WHERE e.public_id = ? AND e.status = 'published'`,
-		)
-		.bind(publicId)
-		.first<EntryRow>();
-	return row ? localizeEntry(rowToEntry(row), locale) : null;
-}
-
-/** Returns an entry only when it belongs to the given user, including private drafts. */
+/** Returns an entry only when it belongs to the given user. */
 export async function getOwnedEntry(
 	db: D1Database,
 	publicId: string,
@@ -215,7 +130,6 @@ type EntryFields = {
 	weather: string;
 	folder_id: number | null;
 	paper_color: string;
-	status: EntryStatus;
 	style: CleanStyleRules;
 };
 
@@ -259,14 +173,6 @@ export function validateEntryFields(input: Record<string, unknown>, fallback?: E
 		input.folder_id === undefined && fallback ? fallback.folder_id : input.folder_id;
 	const folder_id = normalizeFolderId(rawFolder);
 
-	const rawStatus = input.status === undefined && fallback ? fallback.status : input.status;
-	let status: EntryStatus = "published";
-	if (rawStatus === "private" || rawStatus === "published") {
-		status = rawStatus;
-	} else if (rawStatus !== undefined) {
-		throw new AppError(400, "日记状态不正确。");
-	}
-
 	const rawPaper =
 		input.paper_color === undefined && fallback ? fallback.paper_color : input.paper_color;
 	const paper_color = normalizePaperColor(rawPaper);
@@ -292,7 +198,6 @@ export function validateEntryFields(input: Record<string, unknown>, fallback?: E
 		weather,
 		folder_id,
 		paper_color,
-		status,
 		style,
 	};
 }
@@ -315,11 +220,13 @@ export async function createEntry(
 	const excerpt = excerptFromText(plainText);
 	const wordCount = countPlainText(plainText);
 
+	// Every entry is private to its owner. The legacy status/published_at columns
+	// stay in the database so existing installs need no destructive table rebuild.
 	await db
 		.prepare(
 			`INSERT INTO entries
        (user_id, public_id, title, content, content_format, diary_date, weather, folder_id, excerpt, word_count, paper_color, style_json, status, created_at, updated_at, published_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'private', ?, ?, ?)`,
 		)
 		.bind(
 			userId,
@@ -334,7 +241,6 @@ export async function createEntry(
 			wordCount,
 			fields.paper_color,
 			JSON.stringify(fields.style),
-			fields.status,
 			now,
 			now,
 			now,
@@ -369,7 +275,7 @@ export async function updateEntry(
 	await db
 		.prepare(
 			`UPDATE entries
-       SET title = ?, content = ?, content_format = ?, diary_date = ?, weather = ?, folder_id = ?, excerpt = ?, word_count = ?, paper_color = ?, style_json = ?, status = ?, updated_at = ?
+       SET title = ?, content = ?, content_format = ?, diary_date = ?, weather = ?, folder_id = ?, excerpt = ?, word_count = ?, paper_color = ?, style_json = ?, status = 'private', updated_at = ?
        WHERE public_id = ? AND user_id = ?`,
 		)
 		.bind(
@@ -383,7 +289,6 @@ export async function updateEntry(
 			wordCount,
 			fields.paper_color,
 			JSON.stringify(fields.style),
-			fields.status,
 			now,
 			publicId,
 			userId,
@@ -406,41 +311,4 @@ export async function deleteEntry(
 		.bind(publicId, userId)
 		.run();
 	return Number(result.meta.changes ?? 0) > 0;
-}
-
-/** Claims the seeding flag before inserting, so clearing all entries never resurrects samples. */
-export async function ensureSampleContent(db: D1Database, now = new Date()): Promise<void> {
-	const claim = await db
-		.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('sample_seeded', '1')")
-		.run();
-	if (Number(claim.meta.changes ?? 0) === 0) return;
-
-	const countRow = await db
-		.prepare("SELECT COUNT(*) AS count FROM entries")
-		.first<{ count: number | string }>();
-	if (Number(countRow?.count ?? 0) > 0) return;
-
-	for (const sample of SAMPLE_ENTRIES) {
-		const timestamp = new Date(now.getTime() - sample.ageHours * 60 * 60 * 1000).toISOString();
-		const style = normalizeStyleRules(sample.style);
-		await db
-			.prepare(
-				`INSERT INTO entries
-         (user_id, public_id, title, content, excerpt, word_count, paper_color, style_json, status, created_at, updated_at, published_at)
-         VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?)`,
-			)
-			.bind(
-				sample.public_id,
-				sample.title,
-				sample.content,
-				makeExcerpt(sample.content),
-				countWords(sample.content),
-				normalizePaperColor(sample.paper_color),
-				JSON.stringify(style),
-				timestamp,
-				timestamp,
-				timestamp,
-			)
-			.run();
-	}
 }

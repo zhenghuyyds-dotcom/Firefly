@@ -2971,25 +2971,6 @@ kbd {
 	gap: 7px 12px;
 }
 
-.status-pill {
-	display: inline-flex;
-	align-items: center;
-	padding: 3px 10px;
-	background: #fff;
-	color: #111;
-	border: 2px solid #111;
-	border-radius: 999px;
-	font-size: 0.7rem;
-	font-weight: 800;
-	line-height: 1.45;
-	white-space: nowrap;
-}
-
-.status-pill--private {
-	background: #111;
-	color: #fffdf5;
-}
-
 .desk-item__date {
 	font-family: var(--font-mono);
 	font-size: 0.68rem;
@@ -3239,73 +3220,6 @@ kbd {
 	align-items: center;
 	flex-wrap: wrap;
 	gap: 10px 16px;
-}
-
-.status-toggle {
-	display: inline-flex;
-	align-items: stretch;
-	background: var(--paper);
-	border: 2px solid var(--ink);
-	border-radius: 9px;
-	overflow: hidden;
-}
-
-.status-option {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	padding: 6px 12px;
-	background: transparent;
-	border: 0;
-	font-size: 0.78rem;
-	line-height: 1.3;
-	text-align: left;
-	transition: background-color 0.12s ease;
-}
-
-.status-option + .status-option {
-	border-left: 2px solid var(--ink);
-}
-
-.status-option:hover {
-	background: #f6f1e6;
-}
-
-.status-option strong {
-	display: block;
-	font-weight: 800;
-}
-
-.status-option small {
-	display: block;
-	font-size: 0.66rem;
-	font-weight: 500;
-	color: var(--muted);
-	line-height: 1.4;
-}
-
-.status-option--active {
-	background: var(--acid);
-}
-
-.status-option--active:hover {
-	background: var(--acid);
-}
-
-.status-option__dot {
-	flex: none;
-	width: 9px;
-	height: 9px;
-	border-radius: 50%;
-	background: var(--mint);
-	border: 1.5px solid var(--ink);
-}
-
-.status-option__lock {
-	flex: none;
-	font-size: 0.84rem;
-	font-weight: 900;
-	line-height: 1;
 }
 
 .paper-indicator {
@@ -5352,24 +5266,6 @@ html[data-theme="dark"] .title-input::placeholder {
 	color: rgba(242, 238, 225, 0.38);
 }
 
-html[data-theme="dark"] .status-toggle {
-	background: var(--surface-2);
-}
-
-html[data-theme="dark"] .status-option:hover {
-	background: var(--surface-3);
-}
-
-html[data-theme="dark"] .status-option--active,
-html[data-theme="dark"] .status-option--active:hover {
-	background: var(--acid);
-	color: #111111;
-}
-
-html[data-theme="dark"] .status-option--active small {
-	color: rgba(17, 17, 17, 0.72);
-}
-
 html[data-theme="dark"] .md-toolbar,
 html[data-theme="dark"] .style-tabs,
 html[data-theme="dark"] .composer-tools .md-toolbar {
@@ -6383,14 +6279,6 @@ html[data-theme="dark"] .site-footer__bottom {
 		font-size: 1.08rem;
 	}
 
-	.status-option {
-		padding: 5px 8px;
-		gap: 6px;
-	}
-
-	.status-option small {
-		font-size: 0.6rem;
-	}
 }
 
 /* =========================================================

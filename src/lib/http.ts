@@ -99,8 +99,7 @@ export function safeNextPath(value: unknown, fallback = "/studio"): string {
 		!(
 			value === "/studio" ||
 			value.startsWith("/studio/") ||
-			value.startsWith("/studio?") ||
-			value.startsWith("/diary/")
+			value.startsWith("/studio?")
 		)
 	) {
 		return fallback;
