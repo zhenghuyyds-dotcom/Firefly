@@ -120,6 +120,13 @@ let title = $state(initial.title);
 let entryDate = $state(initial.diaryDate);
 let weather = $state(initial.weather);
 let folderValue = $state(initial.folderId !== null ? String(initial.folderId) : "");
+let folderOptions = $derived([
+	{ value: "", label: dict.common.uncategorized },
+	...folders.map((folder) => ({ value: String(folder.id), label: folder.name })),
+]);
+let currentFolderLabel = $derived(
+	folderOptions.find((option) => option.value === folderValue)?.label ?? dict.common.uncategorized,
+);
 let paperColor = $state(initial.paperColor);
 let savedId = $state<string | null>(initial.id);
 let lastSavedAt = $state<string | null>(initial.updatedAt);
@@ -140,6 +147,9 @@ let saveMessage = $state<SaveMessage | null>(null);
 let editorReady = $state(false);
 let saveFailed = $state(false);
 let paperMenuOpen = $state(false);
+let folderMenuOpen = $state(false);
+let folderTriggerEl = $state<HTMLButtonElement | null>(null);
+let folderMenuEl = $state<HTMLDivElement | null>(null);
 let pinnedColor = $state(
 	untrack(() => normalizeHexColor(defaultPaperColor) ?? DEFAULT_PAPER_COLOR),
 );
@@ -441,6 +451,9 @@ function handleEditorFocus(): void {
 
 function handleDocumentPointerDown(event: PointerEvent): void {
 	const target = event.target instanceof Element ? event.target : null;
+	if (folderMenuOpen && !target?.closest(".folder-picker")) {
+		folderMenuOpen = false;
+	}
 	if (paperMenuOpen && !target?.closest(".paper-picker")) {
 		paperMenuOpen = false;
 	}
@@ -453,10 +466,92 @@ function handleDocumentPointerDown(event: PointerEvent): void {
 	}
 }
 
+function folderMenuItems(): HTMLButtonElement[] {
+	return folderMenuEl
+		? Array.from(folderMenuEl.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'))
+		: [];
+}
+
+async function openFolderMenu(focus: "selected" | "first" | "last" = "selected"): Promise<void> {
+	folderMenuOpen = true;
+	paperMenuOpen = false;
+	blockMenuOpen = false;
+	await tick();
+	const items = folderMenuItems();
+	if (!items.length) return;
+	let index = items.findIndex((item) => item.getAttribute("aria-checked") === "true");
+	if (index < 0 || focus === "first") index = 0;
+	if (focus === "last") index = items.length - 1;
+	items[index]?.focus();
+}
+
+function closeFolderMenu(returnFocus = false): void {
+	if (!folderMenuOpen) return;
+	folderMenuOpen = false;
+	if (returnFocus) folderTriggerEl?.focus({ preventScroll: true });
+}
+
+function toggleFolderMenu(): void {
+	if (folderMenuOpen) closeFolderMenu();
+	else void openFolderMenu("selected");
+}
+
+function selectFolder(value: string): void {
+	folderValue = value;
+	closeFolderMenu(true);
+}
+
+function handleFolderTriggerKeydown(event: KeyboardEvent): void {
+	if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+		event.preventDefault();
+		if (event.key === "ArrowDown") void openFolderMenu("selected");
+		else void openFolderMenu(folderMenuOpen ? "last" : "selected");
+	} else if (event.key === "Escape" && folderMenuOpen) {
+		event.preventDefault();
+		closeFolderMenu(true);
+	}
+}
+
+function handleFolderMenuKeydown(event: KeyboardEvent): void {
+	const items = folderMenuItems();
+	if (!items.length) return;
+	const current = items.indexOf(document.activeElement as HTMLButtonElement);
+	if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+		event.preventDefault();
+		const delta = event.key === "ArrowDown" ? 1 : -1;
+		const next = (current + delta + items.length) % items.length;
+		items[next]?.focus();
+	} else if (event.key === "Home") {
+		event.preventDefault();
+		items[0]?.focus();
+	} else if (event.key === "End") {
+		event.preventDefault();
+		items[items.length - 1]?.focus();
+	} else if (event.key === "Escape") {
+		event.preventDefault();
+		event.stopPropagation();
+		closeFolderMenu(true);
+	} else if (event.key === "Tab") {
+		closeFolderMenu(true);
+	}
+}
+
+function togglePaperMenu(): void {
+	paperMenuOpen = !paperMenuOpen;
+	if (paperMenuOpen) {
+		folderMenuOpen = false;
+		blockMenuOpen = false;
+	}
+}
+
 function toggleBlockMenu(): void {
 	if (blockIndex < 0 || draggingBlockIndex >= 0) return;
 	blockMenuOpen = !blockMenuOpen;
-	if (blockMenuOpen) updateBlockRailForIndex(blockIndex);
+	if (blockMenuOpen) {
+		folderMenuOpen = false;
+		paperMenuOpen = false;
+		updateBlockRailForIndex(blockIndex);
+	}
 }
 
 function moveActiveBlock(delta: number): void {
@@ -1163,6 +1258,9 @@ function handleKeydown(event: KeyboardEvent): void {
 	if (event.key === "Escape" && paperMenuOpen) {
 		paperMenuOpen = false;
 	}
+	if (event.key === "Escape" && folderMenuOpen) {
+		closeFolderMenu(true);
+	}
 	if (event.key === "Escape" && toolbarVisible) {
 		toolbarVisible = false;
 	}
@@ -1269,24 +1367,55 @@ onMount(() => {
 
 	<section class="editor-meta" aria-label={t.metaAria}>
 		<div class="editor-meta__bottom">
-			<label class="folder-picker" title={t.folderPickerTitle}>
-				<span class="folder-picker__icon" aria-hidden="true">
-					<svg viewBox="0 0 20 16" width="16" height="13">
-						<path d="M1 2.5h6l1.6 2H19v9.5H1z"></path>
-					</svg>
-				</span>
-				<span class="folder-picker__label">{t.folderLabel}</span>
-				<select
-					class="folder-picker__select"
-					aria-label={t.folderSelectAria}
-					bind:value={folderValue}
+			<div class="folder-picker">
+				<button
+					bind:this={folderTriggerEl}
+					type="button"
+					class="folder-trigger"
+					title={t.folderPickerTitle}
+					aria-label={`${t.folderSelectAria} ${currentFolderLabel}`}
+					aria-haspopup="menu"
+					aria-expanded={folderMenuOpen}
+					aria-controls="editor-folder-menu"
+					onclick={toggleFolderMenu}
+					onkeydown={handleFolderTriggerKeydown}
 				>
-					<option value="">{dict.common.uncategorized}</option>
-					{#each folders as folder (folder.id)}
-						<option value={String(folder.id)}>{folder.name}</option>
-					{/each}
-				</select>
-			</label>
+					<span class="folder-picker__icon" aria-hidden="true">
+						<svg viewBox="0 0 20 16" width="16" height="13">
+							<path d="M1 2.5h6l1.6 2H19v9.5H1z"></path>
+						</svg>
+					</span>
+					<span class="folder-picker__label">{t.folderLabel}</span>
+					<span class="folder-trigger__value">{currentFolderLabel}</span>
+					<span class="folder-trigger__caret" aria-hidden="true">▾</span>
+				</button>
+				{#if folderMenuOpen}
+					<div
+						bind:this={folderMenuEl}
+						class="folder-menu"
+						id="editor-folder-menu"
+						role="menu"
+						aria-label={t.folderSelectAria}
+						onkeydown={handleFolderMenuKeydown}
+					>
+						{#each folderOptions as option (option.value)}
+							<button
+								type="button"
+								class="folder-menu__option"
+								role="menuitemradio"
+								aria-checked={folderValue === option.value}
+								tabindex="-1"
+								onclick={() => selectFolder(option.value)}
+							>
+								<span class="folder-menu__label">{option.label}</span>
+								{#if folderValue === option.value}
+									<span class="folder-menu__check" aria-hidden="true">✓</span>
+								{/if}
+							</button>
+						{/each}
+					</div>
+				{/if}
+			</div>
 			<div class="paper-picker">
 				<button
 					type="button"
@@ -1294,7 +1423,7 @@ onMount(() => {
 					title={t.paperPickerTitle}
 					aria-label={t.paperPickerAria}
 					aria-expanded={paperMenuOpen}
-					onclick={() => (paperMenuOpen = !paperMenuOpen)}
+					onclick={togglePaperMenu}
 				>
 					<span class="paper-indicator__chip" style={paperDotStyle}></span>
 					<span>{t.currentPaper} <code>{paperColor.toUpperCase()}</code></span>
