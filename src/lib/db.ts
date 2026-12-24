@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS entries (
   word_count INTEGER NOT NULL DEFAULT 0,
   paper_color TEXT NOT NULL DEFAULT '#fffdf5',
   style_json TEXT NOT NULL DEFAULT '{"textColors":[],"highlights":[],"fontStyles":[]}',
-  -- Legacy visibility columns: every entry is private to its owner; status is
+  -- Legacy visibility columns: every entry is private to its owner. status is
   -- kept (always 'private') so existing databases need no destructive rebuild.
   status TEXT NOT NULL DEFAULT 'private' CHECK (status IN ('published', 'private')),
   created_at TEXT NOT NULL,
