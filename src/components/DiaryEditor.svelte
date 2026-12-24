@@ -34,6 +34,10 @@ type DropPosition = "before" | "after";
 const SAFE_FONT_FAMILY_RE = /^[A-Za-z0-9\s,'"-]+$/;
 const AUTO_SAVE_DELAY_MS = 1000;
 const AUTO_SAVE_RETRY_MS = 6000;
+const MAX_IMAGE_INPUT_BYTES = 24 * 1024 * 1024;
+const MAX_IMAGE_OUTPUT_SIDE = 2000;
+const MAX_IMAGE_DIRECT_BYTES = 1.2 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const TOP_LEVEL_BLOCK_TAGS = new Set([
 	"P",
 	"DIV",
@@ -154,6 +158,11 @@ let pinnedColor = $state(
 	untrack(() => normalizeHexColor(defaultPaperColor) ?? DEFAULT_PAPER_COLOR),
 );
 let pinBusy = $state(false);
+let imageBusy = $state(false);
+let selectedImageId = $state<string | null>(null);
+let imageRemoveLeft = $state(0);
+let imageRemoveTop = $state(0);
+let fileInputEl = $state<HTMLInputElement | null>(null);
 
 let paneEl = $state<HTMLElement>();
 let editorEl = $state<HTMLDivElement>();
@@ -187,6 +196,8 @@ let savedRange: Range | null = null;
 let updateFrame: number | null = null;
 let saveInFlight: Promise<void> | null = null;
 let autoSaveTimer: number | null = null;
+let imageAnchorBlock: HTMLElement | null = null;
+let imageTargetRange: Range | null = null;
 
 let currentSnapshot = $derived(
 	makeSnapshot(contentHtml, title, entryDate, weather, folderValue, paperColor),
@@ -268,6 +279,14 @@ function normalizeEditorHtml(root: HTMLElement): string {
 		input.removeAttribute("disabled");
 		input.removeAttribute("contenteditable");
 	});
+	clone.querySelectorAll("[contenteditable]").forEach((element) => element.removeAttribute("contenteditable"));
+	clone.querySelectorAll<HTMLElement>("figure[data-media-id]").forEach((figure) => {
+		figure.classList.add("diary-figure");
+		figure.removeAttribute("draggable");
+	});
+	clone.querySelectorAll<HTMLElement>("figure[data-media-id] img, img[data-media-id]").forEach((img) => {
+		img.removeAttribute("draggable");
+	});
 	clone.querySelectorAll("[class]").forEach((element) => {
 		if (!element.getAttribute("class")?.trim()) element.removeAttribute("class");
 	});
@@ -298,6 +317,13 @@ function prepareEditorInputs(root: HTMLElement): void {
 		if (input.checked) input.setAttribute("checked", "");
 		else input.removeAttribute("checked");
 	});
+	root.querySelectorAll<HTMLElement>("figure[data-media-id]").forEach((figure) => {
+		figure.classList.add("diary-figure");
+		figure.setAttribute("contenteditable", "false");
+	});
+	root.querySelectorAll<HTMLImageElement>("figure[data-media-id] img, img[data-media-id]").forEach((img) => {
+		img.draggable = false;
+	});
 }
 
 function readEditorText(): string {
@@ -311,7 +337,8 @@ function readEditorText(): string {
 function readEditorHtml(): string {
 	if (!editorEl) return "";
 	const text = readEditorText();
-	if (!text.trim()) return "";
+	const hasMedia = Boolean(editorEl.querySelector("img[data-media-id]"));
+	if (!text.trim() && !hasMedia) return "";
 	return normalizeEditorHtml(editorEl);
 }
 
@@ -323,13 +350,210 @@ function refreshFromEditor(): void {
 	});
 	plainText = readEditorText();
 	contentHtml = readEditorHtml();
-	editorEl.dataset.empty = plainText.trim() ? "false" : "true";
+	const hasMedia = Boolean(editorEl.querySelector("img[data-media-id]"));
+	editorEl.dataset.empty = plainText.trim() || hasMedia ? "false" : "true";
+	if (selectedImageId && !editorEl.querySelector(`figure[data-media-id="${selectedImageId}"]`)) {
+		selectedImageId = null;
+	}
 	blockCount = editorEl.children.length;
 	if (blockIndex >= blockCount) {
 		blockIndex = blockCount - 1;
 		blockMenuOpen = false;
 	}
 	if (blockRailVisible && blockIndex >= 0) updateBlockRailForIndex(blockIndex);
+}
+
+function resetSelectedImage(): void {
+	selectedImageId = null;
+	editorEl?.querySelectorAll("figure.diary-figure--selected").forEach((element) => {
+		element.classList.remove("diary-figure--selected");
+	});
+}
+
+function showImageRemoveButton(figure: HTMLElement): void {
+	const rect = figure.getBoundingClientRect();
+	const size = 34;
+	imageRemoveLeft = Math.round(Math.max(8, Math.min(window.innerWidth - size - 8, rect.right - size - 8)));
+	imageRemoveTop = Math.round(Math.max(8, rect.top + 8));
+	selectedImageId = figure.dataset.mediaId ?? null;
+	editorEl?.querySelectorAll("figure.diary-figure--selected").forEach((element) => {
+		element.classList.remove("diary-figure--selected");
+	});
+	figure.classList.add("diary-figure--selected");
+}
+
+function handleEditorImageClick(event: MouseEvent): boolean {
+	const target = event.target instanceof Element ? event.target : null;
+	const figure = target?.closest("figure[data-media-id]") as HTMLElement | null;
+	if (!figure || !editorEl?.contains(figure)) return false;
+	showImageRemoveButton(figure);
+	return true;
+}
+
+async function prepareImageFile(file: File): Promise<File> {
+	if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type)) throw new Error(t.imageBadType);
+	if (file.size > MAX_IMAGE_INPUT_BYTES) throw new Error(t.imageTooLarge);
+	if (file.size === 0) throw new Error(t.imageBadType);
+	if (file.type === "image/gif") {
+		if (file.size > 8 * 1024 * 1024) throw new Error(t.imageTooLarge);
+		return file;
+	}
+	let bitmap: ImageBitmap;
+	try {
+		bitmap = await createImageBitmap(file);
+	} catch {
+		throw new Error(t.imageBadType);
+	}
+	const width = bitmap.width;
+	const height = bitmap.height;
+	if (file.size <= MAX_IMAGE_DIRECT_BYTES && Math.max(width, height) <= MAX_IMAGE_OUTPUT_SIDE) {
+		bitmap.close?.();
+		return file;
+	}
+	const scale = Math.min(1, MAX_IMAGE_OUTPUT_SIDE / Math.max(width, height));
+	const outWidth = Math.max(1, Math.round(width * scale));
+	const outHeight = Math.max(1, Math.round(height * scale));
+	const canvas = document.createElement("canvas");
+	canvas.width = outWidth;
+	canvas.height = outHeight;
+	const context = canvas.getContext("2d");
+	if (!context) {
+		bitmap.close?.();
+		throw new Error(t.imageUploadFailed);
+	}
+	context.drawImage(bitmap, 0, 0, outWidth, outHeight);
+	bitmap.close?.();
+	const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.86));
+	if (!blob) throw new Error(t.imageUploadFailed);
+	if (blob.size > 8 * 1024 * 1024) {
+		throw new Error(t.imageTooLarge);
+	}
+	const base = (file.name || "image").replace(/\.[^.]+$/, "").slice(0, 80) || "image";
+	return new File([blob], `${base}.webp`, { type: blob.type || "image/webp" });
+}
+
+function insertImageFigure(url: string, id: string, originalName: string): void {
+	if (!editorEl) return;
+	const figure = document.createElement("figure");
+	figure.className = "diary-figure";
+	figure.dataset.mediaId = id;
+	figure.setAttribute("contenteditable", "false");
+	const img = document.createElement("img");
+	img.src = url;
+	img.alt = originalName.replace(/\.[^.]+$/, "").slice(0, 80) || "image";
+	img.dataset.mediaId = id;
+	img.loading = "lazy";
+	img.decoding = "async";
+	img.draggable = false;
+	figure.appendChild(img);
+
+	let anchor = imageAnchorBlock && editorEl.contains(imageAnchorBlock) ? imageAnchorBlock : null;
+	if (!anchor && imageTargetRange) {
+		anchor = closestTopLevelBlock(imageTargetRange.startContainer);
+	}
+	if (anchor && anchor.parentElement === editorEl) {
+		const anchorOnlyBlock = editorEl.children.length === 1;
+		const anchorEmpty =
+			anchorOnlyBlock &&
+			!(anchor.textContent || "").replace(/[\u200b\u00a0]/g, " ").trim() &&
+			!anchor.querySelector("img, input, hr, table, pre, figure");
+		if (anchorEmpty) {
+			editorEl.insertBefore(figure, anchor);
+			anchor.remove();
+		} else {
+			anchor.after(figure);
+		}
+	} else {
+		editorEl.appendChild(figure);
+	}
+	let next = figure.nextElementSibling as HTMLElement | null;
+	if (!next) {
+		next = document.createElement("p");
+		next.innerHTML = "<br>";
+		figure.after(next);
+	}
+	imageAnchorBlock = figure;
+	refreshFromEditor();
+	placeCaretAtEnd(next);
+	window.setTimeout(() => updateBlockRailForIndex(blockIndexForNode(figure)), 0);
+}
+
+async function uploadImages(files: File[]): Promise<void> {
+	if (!files.length || imageBusy) return;
+	imageBusy = true;
+	let uploaded = 0;
+	try {
+		for (const original of files) {
+			const file = await prepareImageFile(original);
+			const form = new FormData();
+			form.append("file", file, file.name);
+			const response = await fetch("/api/media", { method: "POST", body: form });
+			const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string; image?: { id: string; url: string } } | null;
+			if (response.status === 401) {
+				window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+				return;
+			}
+			if (!response.ok || !data?.ok || !data.image) throw new Error(data?.error ?? t.imageUploadFailed);
+			insertImageFigure(data.image.url, data.image.id, original.name);
+			uploaded += 1;
+		}
+		if (uploaded > 0) saveMessage = { kind: "success", text: t.imageUploaded };
+	} catch (error) {
+		saveMessage = {
+			kind: "error",
+			text: error instanceof TypeError ? t.imageUploadFailed : error instanceof Error ? error.message : t.imageUploadFailed,
+		};
+	} finally {
+		imageBusy = false;
+		imageTargetRange = null;
+		imageAnchorBlock = null;
+	}
+}
+
+function pickImage(): void {
+	if (imageBusy || !editorEl) return;
+	imageTargetRange = null;
+	imageAnchorBlock = null;
+	const selection = window.getSelection();
+	if (selection && selection.rangeCount > 0) {
+		const range = selection.getRangeAt(0);
+		if (editorEl.contains(range.commonAncestorContainer)) {
+			imageTargetRange = range.cloneRange();
+			imageAnchorBlock = closestTopLevelBlock(range.startContainer);
+		}
+	}
+	fileInputEl?.click();
+}
+
+async function handleImageInput(event: Event): Promise<void> {
+	const input = event.currentTarget as HTMLInputElement;
+	const files = Array.from(input.files ?? []);
+	input.value = "";
+	if (files.length) await uploadImages(files);
+}
+
+async function removeSelectedImage(): Promise<void> {
+	const id = selectedImageId;
+	if (!id || !editorEl) return;
+	const figure = editorEl.querySelector<HTMLElement>(`figure[data-media-id="${id}"]`);
+	resetSelectedImage();
+	if (!figure) return;
+	const previous = figure.previousElementSibling as HTMLElement | null;
+	figure.remove();
+	ensureEditorHasBlock(editorEl);
+	refreshFromEditor();
+	if (previous && editorEl.contains(previous)) placeCaretAtEnd(previous);
+	try {
+		const response = await fetch(`/api/media/${id}`, { method: "DELETE" });
+		if (response.status === 401) {
+			window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+			return;
+		}
+		const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+		if (!response.ok || !data?.ok) throw new Error(data?.error ?? t.imageRemoveFailed);
+	} catch {
+		// The figure is already gone from the entry; saving also prunes unreferenced media.
+	}
 }
 
 function currentBlockTag(): string {
@@ -451,6 +675,9 @@ function handleEditorFocus(): void {
 
 function handleDocumentPointerDown(event: PointerEvent): void {
 	const target = event.target instanceof Element ? event.target : null;
+	if (selectedImageId && !target?.closest("figure[data-media-id], .image-remove-btn")) {
+		resetSelectedImage();
+	}
 	if (folderMenuOpen && !target?.closest(".folder-picker")) {
 		folderMenuOpen = false;
 	}
@@ -621,6 +848,11 @@ function handleBlockDragStart(event: DragEvent): void {
 }
 
 function handleEditorDragOver(event: DragEvent): void {
+	if (draggingBlockIndex < 0 && event.dataTransfer?.types.includes("Files")) {
+		event.preventDefault();
+		event.dataTransfer.dropEffect = "copy";
+		return;
+	}
 	if (draggingBlockIndex < 0 || !editorEl) return;
 	event.preventDefault();
 	if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
@@ -650,6 +882,18 @@ function resetBlockDrag(): void {
 }
 
 function handleEditorDrop(event: DragEvent): void {
+	if (draggingBlockIndex < 0) {
+		const droppedFiles = Array.from(event.dataTransfer?.files ?? []).filter(
+			(file) => file.type.startsWith("image/") || /\.(jpe?g|png|webp|gif)$/i.test(file.name),
+		);
+		if (droppedFiles.length) {
+			event.preventDefault();
+			imageTargetRange = null;
+			imageAnchorBlock = closestTopLevelBlock(event.target as Node | null);
+			void uploadImages(droppedFiles);
+		}
+		return;
+	}
 	if (draggingBlockIndex < 0) return;
 	event.preventDefault();
 	const from = draggingBlockIndex;
@@ -1060,6 +1304,10 @@ function handleEditorClick(event: MouseEvent): void {
 		showBlockRailForNode(target);
 		return;
 	}
+	if (handleEditorImageClick(event)) {
+		showBlockRailForNode(target);
+		return;
+	}
 	showBlockRailForNode(target);
 }
 
@@ -1079,6 +1327,24 @@ function handleEditorInput(): void {
 
 function handlePaste(event: ClipboardEvent): void {
 	event.preventDefault();
+	const imageFiles = Array.from(event.clipboardData?.items ?? [])
+		.filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+		.map((item) => item.getAsFile())
+		.filter((file): file is File => Boolean(file));
+	if (imageFiles.length) {
+		imageTargetRange = null;
+		imageAnchorBlock = null;
+		const selection = window.getSelection();
+		if (selection && selection.rangeCount > 0 && editorEl) {
+			const range = selection.getRangeAt(0);
+			if (editorEl.contains(range.commonAncestorContainer)) {
+				imageTargetRange = range.cloneRange();
+				imageAnchorBlock = closestTopLevelBlock(range.startContainer);
+			}
+		}
+		void uploadImages(imageFiles);
+		return;
+	}
 	const text = event.clipboardData?.getData("text/plain") ?? "";
 	if (!text) return;
 	if (!restoreSelection()) {
@@ -1267,6 +1533,9 @@ function handleKeydown(event: KeyboardEvent): void {
 	if (event.key === "Escape" && blockMenuOpen) {
 		blockMenuOpen = false;
 	}
+	if (event.key === "Escape" && selectedImageId) {
+		resetSelectedImage();
+	}
 }
 
 function handleBeforeUnload(event: BeforeUnloadEvent): void {
@@ -1291,6 +1560,7 @@ function handleOnline(): void {
 }
 
 function handleViewportChange(): void {
+	if (selectedImageId) resetSelectedImage();
 	if (toolbarVisible) scheduleToolbarUpdate();
 	if (blockRailVisible && blockIndex >= 0) updateBlockRailForIndex(blockIndex);
 }
@@ -1511,7 +1781,34 @@ onMount(() => {
 		>
 			<div class="pane-header">
 				<span class="pane-label"><span class="pane-letter">{t.paneLetter}</span> {t.paneTitle}</span>
-				<span class="pane-hint">{t.paneHint}</span>
+				<div class="pane-header__tools">
+					<span class="pane-hint">{t.paneHint}</span>
+					<button
+						type="button"
+						class="image-upload-btn"
+						title={t.imageAddTitle}
+						aria-label={t.imageAddTitle}
+						disabled={imageBusy}
+						onclick={pickImage}
+					>
+						<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+							<rect x="3" y="4.5" width="14" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"></rect>
+							<circle cx="7.2" cy="8.6" r="1.4" fill="currentColor"></circle>
+							<path d="m4.5 14 3.8-3.8 2.7 2.7 1.9-1.9 2.6 2.6" fill="none" stroke="currentColor" stroke-width="2"></path>
+						</svg>
+						<span>{imageBusy ? t.imageUploading : t.imageAdd}</span>
+					</button>
+				</div>
+				<input
+					bind:this={fileInputEl}
+					class="image-file-input"
+					type="file"
+					accept="image/jpeg,image/png,image/webp,image/gif"
+					multiple
+					tabindex="-1"
+					aria-hidden="true"
+					onchange={handleImageInput}
+				/>
 			</div>
 			<div class="diary-head-fields">
 				<input
@@ -1652,6 +1949,20 @@ onMount(() => {
 		</section>
 	</div>
 
+	{#if selectedImageId}
+		<button
+			type="button"
+			class="image-remove-btn"
+			style={`left:${imageRemoveLeft}px;top:${imageRemoveTop}px`}
+			title={t.imageRemove}
+			aria-label={t.imageRemove}
+			onclick={removeSelectedImage}
+		>
+			<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+				<path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path>
+			</svg>
+		</button>
+	{/if}
 	{#if toolbarVisible}
 		<div
 			bind:this={toolbarEl}

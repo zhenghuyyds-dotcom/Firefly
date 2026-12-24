@@ -503,6 +503,15 @@ const zh = {
 		weatherSuggestions: ["晴", "多云", "阴", "小雨", "大雨", "雪", "有风"],
 		editorTextAria: "日记正文",
 		editorPlaceholder: "开始写今天的日记……选中文字可以设置标题、加粗、颜色等样式。",
+		imageAdd: "添加图片",
+		imageAddTitle: "从本地选择图片插入日记（也可直接粘贴或拖入图片）",
+		imageUploading: "正在处理并上传图片…",
+		imageUploaded: "图片已插入 ✓ 会自动保存",
+		imageUploadFailed: "图片上传失败，请稍后再试。",
+		imageTooLarge: "图片太大了，请控制在 8 兆字节以内。",
+		imageBadType: "仅支持常见的图片格式。",
+		imageRemove: "移除这张图片",
+		imageRemoveFailed: "移除图片失败，请稍后再试。",
 		addBlockTitle: "在下方新增一段",
 		addBlockAria: "在下方新增一段",
 		handleTitle: "拖动调整顺序，或点击打开菜单",
@@ -1058,6 +1067,15 @@ const en: Dictionary = {
 		weatherSuggestions: ["Sunny", "Cloudy", "Overcast", "Light rain", "Heavy rain", "Snow", "Windy"],
 		editorTextAria: "Diary content",
 		editorPlaceholder: "Start writing today's entry… Select text to set headings, bold, colors, and more.",
+		imageAdd: "Add image",
+		imageAddTitle: "Insert an image from your device (you can also paste or drop one)",
+		imageUploading: "Processing and uploading image…",
+		imageUploaded: "Image inserted ✓ It will save automatically",
+		imageUploadFailed: "Image upload failed. Please try again.",
+		imageTooLarge: "Image is too large. Keep it under 8MB.",
+		imageBadType: "Only JPG, PNG, WebP, and GIF images are supported.",
+		imageRemove: "Remove this image",
+		imageRemoveFailed: "Could not remove the image. Please try again.",
 		addBlockTitle: "Add a paragraph below",
 		addBlockAria: "Add a paragraph below",
 		handleTitle: "Drag to reorder, or click to open the menu",
@@ -1139,6 +1157,10 @@ const enErrors: Record<string, string> = {
 	"登录状态已过期，请重新登录后再试。": "Your session has expired. Please log in and try again.",
 	"登录状态已过期，请重新登录后再保存。":
 		"Your session has expired. Please log in again before saving.",
+	"登录状态已过期，请重新登录后再上传。":
+		"Your session has expired. Please log in again before uploading.",
+	"登录状态已过期，请重新登录后再查看。":
+		"Your session has expired. Please log in again to view this image.",
 	"登录状态已过期，请重新登录后再继续编辑。":
 		"Your session has expired. Please log in again to continue editing.",
 	"请输入当前密码以确认身份。": "Enter your current password to confirm your identity.",
@@ -1177,6 +1199,16 @@ const enErrors: Record<string, string> = {
 	"保存失败，请稍后再试。": "Save failed. Please try again.",
 	"删除失败，请稍后再试。": "Delete failed. Please try again.",
 	"纸张颜色格式不正确。": "Invalid paper color format.",
+	"图片存储暂未配置，请稍后再试。":
+		"Image storage is not configured yet. Please try again later.",
+	"请选择要上传的图片。": "Choose an image to upload.",
+	"一次只能上传一张图片。": "Upload one image at a time.",
+	"图片不能超过 8MB。": "Image cannot exceed 8MB.",
+	"仅支持 JPG、PNG、WebP、GIF 格式的图片。":
+		"Only JPG, PNG, WebP, and GIF images are supported.",
+	"图片保存失败，请稍后再试。": "Could not save the image. Please try again.",
+	"没有找到这张图片。": "Image not found.",
+	"移除图片失败，请稍后再试。": "Could not remove the image. Please try again.",
 };
 
 const enErrorPatterns: Array<[RegExp, (...matches: string[]) => string]> = [

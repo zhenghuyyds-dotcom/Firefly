@@ -7204,3 +7204,162 @@ html[data-theme="dark"] .folder-delete-confirm {
 		animation: none;
 	}
 }
+
+/* ---- Diary image uploads ---- */
+.pane-header {
+	flex-wrap: wrap;
+}
+
+.pane-header__tools {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+	min-width: 0;
+	margin-left: auto;
+}
+
+.image-upload-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 31px;
+	padding: 0 11px;
+	background: var(--paper);
+	color: var(--paper-ink, var(--ink));
+	border: 2.5px solid var(--ink);
+	border-radius: 8px;
+	font-family: var(--font-mono);
+	font-size: 0.68rem;
+	font-weight: 800;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: 2px 2px 0 rgba(17, 17, 17, 0.22);
+	transition:
+		background-color 0.12s ease,
+		transform 0.12s ease;
+}
+
+.image-upload-btn svg {
+	flex: none;
+}
+
+.image-upload-btn:hover:not(:disabled) {
+	background: var(--acid);
+	color: #111111;
+	transform: translateY(-1px);
+}
+
+.image-upload-btn:focus-visible {
+	outline: 3px solid var(--acid);
+	outline-offset: 2px;
+}
+
+.image-upload-btn:disabled {
+	opacity: 0.62;
+	cursor: progress;
+}
+
+.image-file-input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+.image-remove-btn {
+	position: fixed;
+	z-index: 95;
+	display: inline-grid;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	background: #ffd9d2;
+	color: var(--ink);
+	border: 2.5px solid var(--ink);
+	border-radius: 50%;
+	cursor: pointer;
+	box-shadow: 3px 3px 0 rgba(17, 17, 17, 0.85);
+	transition:
+		background-color 0.1s ease,
+		transform 0.1s ease;
+}
+
+.image-remove-btn:hover {
+	background: #ff9c8c;
+	transform: translateY(-1px);
+}
+
+.image-remove-btn:focus-visible {
+	outline: 3px solid var(--acid);
+	outline-offset: 2px;
+}
+
+.prose figure.diary-figure {
+	display: flex;
+	justify-content: center;
+	margin: 1.6em auto;
+}
+
+.prose figure.diary-figure img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin: 0 auto;
+	border: 3px solid #111;
+	border-radius: 10px;
+	box-shadow: 6px 6px 0 rgba(17, 17, 17, 0.85);
+}
+
+.rich-editor figure.diary-figure {
+	display: flex;
+	justify-content: center;
+	margin: 22px 0;
+	padding: 8px;
+	border: 2px dashed transparent;
+	border-radius: 12px;
+	cursor: pointer;
+	transition:
+		border-color 0.12s ease,
+		background-color 0.12s ease;
+}
+
+.rich-editor figure.diary-figure:hover {
+	border-color: var(--paper-muted, rgba(17, 17, 17, 0.3));
+}
+
+.rich-editor figure.diary-figure--selected {
+	border-color: var(--paper-ink, var(--ink));
+	background: var(--paper-soft, rgba(17, 17, 17, 0.05));
+}
+
+.rich-editor figure.diary-figure img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin: 0 auto;
+	border: 3px solid #111;
+	border-radius: 10px;
+	box-shadow: 6px 6px 0 rgba(17, 17, 17, 0.85);
+	user-select: none;
+	-webkit-user-drag: none;
+}
+
+@media (max-width: 600px) {
+	.pane-header__tools {
+		width: 100%;
+		justify-content: space-between;
+	}
+
+	.pane-hint {
+		white-space: normal;
+	}
+}

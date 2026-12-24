@@ -117,6 +117,7 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 		"span",
 		"a",
 		"img",
+		"figure",
 		"table",
 		"thead",
 		"tbody",
@@ -140,7 +141,8 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 	],
 	allowedAttributes: {
 		a: ["href", "title", "target", "rel"],
-		img: ["src", "alt", "title", "loading", "decoding"],
+		img: ["src", "alt", "title", "loading", "decoding", "data-media-id"],
+		figure: ["class", "data-media-id"],
 		code: ["class"],
 		span: ["class", "style", "data-ff"],
 		mark: ["class", "style"],
@@ -168,6 +170,11 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 	},
 	allowProtocolRelative: false,
 	disallowedTagsMode: "discard",
+	exclusiveFilter: (frame) => {
+		if (frame.tag !== "img") return false;
+		const src = frame.attribs.src ?? "";
+		return !/^\/api\/media\/[a-f0-9]{24}$/.test(src) && !/^https?:\/\//i.test(src);
+	},
 	transformTags: {
 		a: (tagName, attribs) => {
 			const href = attribs.href ?? "";
@@ -187,6 +194,13 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 			tagName,
 			attribs: { ...attribs, loading: "lazy", decoding: "async" },
 		}),
+		figure: (tagName, attribs) => {
+			const id = attribs["data-media-id"] ?? "";
+			const next: Record<string, string> = /^[a-f0-9]{24}$/.test(id)
+				? { class: "diary-figure", "data-media-id": id }
+				: {};
+			return { tagName, attribs: next };
+		},
 		ul: (tagName, attribs) => {
 			const isTaskList = (attribs.class ?? "").split(/\s+/).includes("contains-task-list");
 			const next: Record<string, string> = isTaskList ? { class: "contains-task-list" } : {};

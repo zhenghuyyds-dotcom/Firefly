@@ -17,5 +17,11 @@
       "database_name": "firefly-diary",
       "migrations_dir": "migrations"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "firefly-media"
+    }
   ]
 }

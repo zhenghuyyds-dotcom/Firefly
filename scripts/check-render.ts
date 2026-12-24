@@ -90,6 +90,23 @@ assert.match(richHtml, /font-family:'Kaiti SC'[^"]*color:#10b981/);
 assert.doesNotMatch(richHtml, /type="text"|value="不要保留"|javascript:|onclick|onfocus|onerror|<script|url\(/i);
 assert.doesNotMatch(richHtml, /style="[^"]*font-family:url/);
 
+const mediaId = "0123456789abcdef01234567";
+const mediaHtml = sanitizeRichHtml(
+  [
+    `<figure data-media-id="${mediaId}" class="evil" onclick="alert(1)">`,
+    `<img data-media-id="${mediaId}" src="/api/media/${mediaId}" alt="照片" onerror="alert(2)">`,
+    "</figure>",
+    '<figure data-media-id="bad-id"><img src="https://example.com/a.png"></figure>',
+    '<p><img src="javascript:alert(3)"><img src="data:image/png;base64,AAAA"><img src="https://example.com/b.png"></p>',
+  ].join(""),
+);
+console.log("\n" + mediaHtml);
+assert.match(mediaHtml, new RegExp(`<figure class="diary-figure" data-media-id="${mediaId}">`));
+assert.match(mediaHtml, new RegExp(`<img data-media-id="${mediaId}" src="/api/media/${mediaId}" alt="照片" loading="lazy" decoding="async" />`));
+assert.match(mediaHtml, /<figure><img src="https:\/\/example\.com\/a\.png" loading="lazy" decoding="async" \/><\/figure>/);
+assert.match(mediaHtml, /<img src="https:\/\/example\.com\/b\.png" loading="lazy" decoding="async" \/>/);
+assert.doesNotMatch(mediaHtml, /evil|onclick|onerror|javascript:|data:image|bad-id/i);
+
 assert.equal(normalizeDiaryDate(""), "");
 assert.equal(normalizeDiaryDate("2026-12-19"), "2026-12-19");
 assert.equal(normalizeDiaryDate("2026-02-30"), null);
