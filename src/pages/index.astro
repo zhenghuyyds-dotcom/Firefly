@@ -32,6 +32,7 @@ const writeLabel = user
 	<div class="home">
 		<section class="hero" aria-labelledby="hero-title">
 			<div class="hero__blob" aria-hidden="true"></div>
+			<div class="hero__spotlight" aria-hidden="true"></div>
 			<div class="hero__content">
 				<div class="hero__badge-row">
 					<span class="eyebrow eyebrow--light">
@@ -78,7 +79,7 @@ const writeLabel = user
 
 			<div class="hero__collage" aria-hidden="true">
 				<div class="hero__collage-mark">{t.home.collageMark}</div>
-				<div class="shape collage-shape--star">
+				<div class="shape collage-shape--star" data-depth="1.6">
 					<svg viewBox="0 0 64 64" width="64" height="64" fill="none">
 						<path
 							d="M32 4l7.8 18.6L59 24.8 41.8 39.2 47 59 32 48.4 17 59l5.2-19.8L5 24.8l19.2-2.2L32 4Z"
@@ -88,9 +89,9 @@ const writeLabel = user
 							stroke-linejoin="round"></path>
 					</svg>
 				</div>
-				<div class="shape collage-shape--circle"></div>
-				<div class="shape collage-shape--dot"></div>
-				<div class="shape collage-shape--squiggle">
+				<div class="shape collage-shape--circle" data-depth="1.2"></div>
+				<div class="shape collage-shape--dot" data-depth="2.2"></div>
+				<div class="shape collage-shape--squiggle" data-depth="0.9">
 					<svg viewBox="0 0 72 72" width="72" height="72" fill="none">
 						<path
 							d="M4 26c10-24 20-24 30 0s20 24 34 0"
@@ -99,9 +100,9 @@ const writeLabel = user
 							stroke-linecap="round"></path>
 					</svg>
 				</div>
-				<div class="shape collage-shape--bars"><span></span><span></span><span></span></div>
+				<div class="shape collage-shape--bars" data-depth="1.4"><span></span><span></span><span></span></div>
 
-				<div class="memo-card">
+				<div class="memo-card" data-depth="1" data-tilt>
 					<div class="memo-card__tape"></div>
 					<div class="memo-card__top">
 						<span>{t.home.memoTop}</span>
@@ -126,7 +127,7 @@ const writeLabel = user
 					</div>
 				</div>
 
-				<div class="mini-swatch-card">
+				<div class="mini-swatch-card" data-depth="2.4" data-tilt>
 					<div class="mini-swatch-card__title">
 						<span>{t.home.swatchTitle}</span><span>{t.home.swatchCount}</span>
 					</div>
@@ -136,7 +137,7 @@ const writeLabel = user
 					<small>{t.home.swatchNote}</small>
 				</div>
 
-				<div class="mini-font-card">
+				<div class="mini-font-card" data-depth="1.8" data-tilt>
 					<span class="mini-font-card__tag">{t.home.fontTag}</span>
 					<div class="mini-font-card__samples">
 						{t.home.fontSamples.map((sample) => (

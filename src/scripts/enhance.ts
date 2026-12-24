@@ -1,6 +1,6 @@
 /**
  * Firefly-Diary — local delight layer.
- * Adds scroll progress, scroll-reveal, hero spotlight and diary-card tilt.
+ * Adds scroll progress, scroll-reveal, hero spotlight, collage tilt and card tilt.
  * Everything here is progressive enhancement: content stays readable without JS,
  * and nothing moves when the visitor prefers reduced motion.
  */
@@ -11,22 +11,22 @@ const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matc
 function setupScrollProgress(): void {
 	const bar = document.querySelector<HTMLElement>("[data-scroll-progress-bar]");
 	const root = document.documentElement;
-	let ticking = false;
 
 	const update = () => {
-		ticking = false;
-		if (bar) {
-			const max = root.scrollHeight - window.innerHeight;
-			const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-			bar.style.transform = `scaleX(${progress.toFixed(4)})`;
-		}
+		const max = root.scrollHeight - window.innerHeight;
+		const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+		if (bar) bar.style.transform = `scaleX(${progress.toFixed(4)})`;
 		root.classList.toggle("is-scrolled", window.scrollY > 8);
 	};
 
+	let ticking = false;
 	const requestUpdate = () => {
 		if (ticking) return;
 		ticking = true;
-		window.requestAnimationFrame(update);
+		window.requestAnimationFrame(() => {
+			ticking = false;
+			update();
+		});
 	};
 
 	window.addEventListener("scroll", requestUpdate, { passive: true });
@@ -50,12 +50,20 @@ function setupReveal(): void {
 		".auth-card",
 		".auth-aside",
 		".studio-hero",
+		".stat-card",
+		".folder-card",
+		".desk-item",
 		".site-footer__inner",
 	];
 
 	const elements = Array.from(
 		new Set(document.querySelectorAll<HTMLElement>(selectors.join(","))),
-	).filter((element) => !element.closest(".hero") && !element.closest(".image-toolbar"));
+	).filter(
+		(element) =>
+			!element.closest(".hero") &&
+			!element.closest(".image-toolbar") &&
+			!element.closest(".editor-shell"),
+	);
 
 	if (!elements.length) return;
 
@@ -70,19 +78,17 @@ function setupReveal(): void {
 		{ rootMargin: "0px 0px -6% 0px", threshold: 0.08 },
 	);
 
-	const groupSelectors = [".diary-card", ".about-point", ".about-card"];
+	const groupSelectors = [".diary-card", ".about-point", ".about-card", ".stat-card", ".folder-card", ".desk-item"];
 
 	try {
 		for (const element of elements) {
 			const parent = element.parentElement;
 			const groupSelector = groupSelectors.find((selector) => element.matches(selector));
 			if (groupSelector && parent) {
-				const siblings = Array.from(parent.children).filter((child) =>
-					child.matches(groupSelector),
-				);
+				const siblings = Array.from(parent.children).filter((child) => child.matches(groupSelector));
 				const index = siblings.indexOf(element);
 				if (index >= 0) {
-					element.style.setProperty("--reveal-delay", `${Math.min(index, 6) * 65}ms`);
+					element.style.setProperty("--reveal-delay", `${Math.min(index, 7) * 70}ms`);
 				}
 			}
 			element.classList.add("reveal");
@@ -112,10 +118,10 @@ function setupHeroSpotlight(): void {
 		frame = 0;
 		const rect = hero.getBoundingClientRect();
 		if (!rect.width || !rect.height) return;
-		const x = ((clientX - rect.left) / rect.width) * 100;
-		const y = ((clientY - rect.top) / rect.height) * 100;
-		hero.style.setProperty("--spot-x", `${x.toFixed(2)}%`);
-		hero.style.setProperty("--spot-y", `${y.toFixed(2)}%`);
+		const x = (clientX - rect.left) / rect.width;
+		const y = (clientY - rect.top) / rect.height;
+		hero.style.setProperty("--spot-x", `${(x * 100).toFixed(2)}%`);
+		hero.style.setProperty("--spot-y", `${(y * 100).toFixed(2)}%`);
 	};
 
 	hero.addEventListener(
@@ -128,6 +134,60 @@ function setupHeroSpotlight(): void {
 		},
 		{ passive: true },
 	);
+}
+
+function setupCollageTilt(): void {
+	if (!finePointer || reduceMotion) return;
+	const hero = document.querySelector<HTMLElement>(".hero");
+	if (!hero) return;
+
+	const cards = Array.from(
+		hero.querySelectorAll<HTMLElement>(".memo-card, .mini-swatch-card, .mini-font-card"),
+	);
+	if (!cards.length) return;
+	for (const card of cards) card.dataset.tilt = "true";
+
+	let frame = 0;
+	let clientX = 0;
+	let clientY = 0;
+
+	const paint = () => {
+		frame = 0;
+		const rect = hero.getBoundingClientRect();
+		if (!rect.width || !rect.height) return;
+		const x = (clientX - rect.left) / rect.width - 0.5;
+		const y = (clientY - rect.top) / rect.height - 0.5;
+		for (const card of cards) {
+			card.style.setProperty("--tilt-x", `${(y * -6).toFixed(2)}deg`);
+			card.style.setProperty("--tilt-y", `${(x * 8).toFixed(2)}deg`);
+			card.style.setProperty("--par-x", `${(x * -14).toFixed(2)}px`);
+			card.style.setProperty("--par-y", `${(y * -10).toFixed(2)}px`);
+		}
+	};
+
+	const reset = () => {
+		if (frame) {
+			window.cancelAnimationFrame(frame);
+			frame = 0;
+		}
+		for (const card of cards) {
+			for (const property of ["--tilt-x", "--tilt-y", "--par-x", "--par-y"]) {
+				card.style.removeProperty(property);
+			}
+		}
+	};
+
+	hero.addEventListener(
+		"pointermove",
+		(event) => {
+			if (event.pointerType !== "mouse") return;
+			clientX = event.clientX;
+			clientY = event.clientY;
+			if (!frame) frame = window.requestAnimationFrame(paint);
+		},
+		{ passive: true },
+	);
+	hero.addEventListener("pointerleave", reset);
 }
 
 function setupCardTilt(): void {
@@ -177,6 +237,7 @@ function init(): void {
 	setupScrollProgress();
 	setupReveal();
 	setupHeroSpotlight();
+	setupCollageTilt();
 	setupCardTilt();
 }
 
