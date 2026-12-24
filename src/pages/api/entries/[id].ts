@@ -13,7 +13,7 @@ function requireId(raw: string | undefined): string {
 export const PUT: APIRoute = async ({ request, url, params }) => {
 	try {
 		assertSameOrigin(request, url);
-		const { DB, MEDIA } = getRuntimeEnv();
+		const { DB } = getRuntimeEnv();
 		await ensureSchema(DB);
 		const user = await getSessionUser(DB, request);
 		if (!user) throw new AppError(401, "登录状态已过期，请重新登录后再保存。");
@@ -24,7 +24,7 @@ export const PUT: APIRoute = async ({ request, url, params }) => {
 			.first<{ content: string }>();
 		const entry = await updateEntry(DB, user.id, id, body);
 		if (previous) {
-			await cleanupRemovedMedia(DB, MEDIA, user.id, previous.content, entry.content).catch((error) => {
+			await cleanupRemovedMedia(DB, user.id, previous.content, entry.content).catch((error) => {
 				console.error("Media cleanup failed:", error);
 			});
 		}
@@ -37,7 +37,7 @@ export const PUT: APIRoute = async ({ request, url, params }) => {
 export const DELETE: APIRoute = async ({ request, url, params }) => {
 	try {
 		assertSameOrigin(request, url);
-		const { DB, MEDIA } = getRuntimeEnv();
+		const { DB } = getRuntimeEnv();
 		await ensureSchema(DB);
 		const user = await getSessionUser(DB, request);
 		if (!user) throw new AppError(401, "登录状态已过期，请重新登录后再试。");
@@ -48,7 +48,7 @@ export const DELETE: APIRoute = async ({ request, url, params }) => {
 		const deleted = await deleteEntry(DB, user.id, id);
 		if (!deleted) throw new AppError(404, "没有找到这篇日记，可能已经删除了。");
 		if (previous) {
-			await cleanupRemovedMedia(DB, MEDIA, user.id, previous.content, "").catch((error) => {
+			await cleanupRemovedMedia(DB, user.id, previous.content, "").catch((error) => {
 				console.error("Media cleanup failed:", error);
 			});
 		}

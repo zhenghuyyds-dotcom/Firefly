@@ -3,28 +3,8 @@
 declare module "cloudflare:workers" {
 	export const env: {
 		DB: D1Database;
-		MEDIA?: MediaBucket;
 		SETUP_CODE?: string;
 	};
-}
-
-interface MediaBucketObject {
-	body: ReadableStream;
-	size?: number;
-	httpEtag?: string;
-}
-
-interface MediaBucket {
-	put(
-		key: string,
-		value: ArrayBuffer | ArrayBufferView | ReadableStream | string | Blob | null,
-		options?: {
-			httpMetadata?: { contentType?: string; cacheControl?: string };
-			customMetadata?: Record<string, string>;
-		},
-	): Promise<unknown>;
-	get(key: string): Promise<MediaBucketObject | null>;
-	delete(keys: string | string[]): Promise<void>;
 }
 
 interface D1Result<T = unknown> {

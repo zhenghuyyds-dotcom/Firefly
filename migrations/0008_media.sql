@@ -9,3 +9,10 @@ CREATE TABLE IF NOT EXISTS media (
 );
 
 CREATE INDEX IF NOT EXISTS idx_media_owner ON media(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS media_blobs (
+  media_id TEXT NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+  chunk_index INTEGER NOT NULL,
+  data BLOB NOT NULL,
+  PRIMARY KEY (media_id, chunk_index)
+);
