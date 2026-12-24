@@ -99,51 +99,6 @@ function setupReveal(): void {
 	});
 }
 
-function setupGlobalSpotlight(): void {
-	if (!finePointer || reduceMotion) return;
-	const glow = document.querySelector<HTMLElement>(".cursor-glow");
-	if (!glow) return;
-
-	let frame = 0;
-	let clientX = 0;
-	let clientY = 0;
-	let active = false;
-
-	const paint = () => {
-		frame = 0;
-		glow.style.setProperty("--glow-x", `${clientX.toFixed(1)}px`);
-		glow.style.setProperty("--glow-y", `${clientY.toFixed(1)}px`);
-	};
-
-	const show = () => {
-		if (active) return;
-		active = true;
-		glow.classList.add("is-active");
-	};
-
-	const hide = () => {
-		if (!active) return;
-		active = false;
-		glow.classList.remove("is-active");
-	};
-
-	window.addEventListener(
-		"pointermove",
-		(event) => {
-			if (event.pointerType !== "mouse") return;
-			clientX = event.clientX;
-			clientY = event.clientY;
-			show();
-			if (!frame) frame = window.requestAnimationFrame(paint);
-		},
-		{ passive: true },
-	);
-
-	document.addEventListener("mouseleave", hide);
-	document.documentElement.addEventListener("mouseleave", hide);
-	window.addEventListener("blur", hide);
-}
-
 function setupCardTilt(): void {
 	if (!finePointer || reduceMotion) return;
 
@@ -190,7 +145,6 @@ function setupCardTilt(): void {
 function init(): void {
 	setupScrollProgress();
 	setupReveal();
-	setupGlobalSpotlight();
 	setupCardTilt();
 }
 

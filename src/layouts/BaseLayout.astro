@@ -1,6 +1,7 @@
 ---
 import "@/styles/global.css";
 import "@/styles/beautify.css";
+import GlowCursorLayer from "@/components/GlowCursorLayer";
 import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 type HeaderUser = { username: string } | null;
@@ -59,7 +60,7 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 	<body class={bodyClass}>
 		<a class="skip-link" href="#main-content">{t.layout.skip}</a>
 		<div class="scroll-progress" aria-hidden="true"><span data-scroll-progress-bar></span></div>
-		<div class="cursor-glow" aria-hidden="true"></div>
+		<GlowCursorLayer client:idle />
 
 		<header class="site-header">
 			<div class="site-header__inner">
