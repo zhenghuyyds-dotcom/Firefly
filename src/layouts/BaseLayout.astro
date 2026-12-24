@@ -1,6 +1,12 @@
 ---
+import "@fontsource-variable/newsreader/index.css";
+import "@fontsource-variable/newsreader/wght-italic.css";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/jetbrains-mono";
 import "@/styles/global.css";
 import "@/styles/beautify.css";
+import "@/styles/redesign.css";
+import "@/styles/release-bridge.css";
 import GlowCursorLayer from "@/components/GlowCursorLayer";
 import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
@@ -32,7 +38,7 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 		<meta name="generator" content={Astro.generator} />
 		<title>{fullTitle}</title>
 		<meta name="description" content={description} />
-		<meta name="theme-color" content="#f5f0e6" />
+		<meta name="theme-color" content="#f6f1e6" />
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content={siteName} />
 		<meta property="og:title" content={fullTitle} />
@@ -67,7 +73,7 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 				<a class="site-brand" href="/" aria-label={t.layout.brandHomeLabel}>
 					<span class="site-brand__stamp" aria-hidden="true">{brandStamp}</span>
 					<span class="site-brand__name">
-						{siteName}
+						<span class="site-brand__wordmark">{siteName}</span>
 						<small>{t.layout.brandTagline}</small>
 					</span>
 				</a>
@@ -168,8 +174,8 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 			<div class="site-footer__inner">
 				<div class="site-footer__brand">
 					<div class="site-footer__logo">
-						<span aria-hidden="true">{brandStamp}</span>
-						{siteName}
+						<span class="site-footer__stamp" aria-hidden="true">{brandStamp}</span>
+						<span class="site-footer__wordmark">{siteName}</span>
 					</div>
 					<p>{t.layout.footerTagline}</p>
 				</div>
@@ -209,7 +215,7 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 					root.dataset.theme = dark ? "dark" : "light";
 					root.style.colorScheme = dark ? "dark" : "light";
 					const meta = document.querySelector('meta[name="theme-color"]');
-					if (meta) meta.setAttribute("content", dark ? "#12110e" : "#f5f0e6");
+					if (meta) meta.setAttribute("content", dark ? "#0b1511" : "#f6f1e6");
 					switchers.forEach((switcher) => {
 						const trigger = switcher.querySelector("[data-theme-trigger]");
 						const value = switcher.querySelector("[data-theme-value]");
