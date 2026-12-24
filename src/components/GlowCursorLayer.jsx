@@ -34,7 +34,7 @@ export default function GlowCursorLayer() {
   return (
     <GlowCursor
       className="glow-cursor--site"
-      color="#5effc4"
+      color="#F5D0E6"
       intensity={1.3}
       trailWidth={3}
       linger={2.4}
