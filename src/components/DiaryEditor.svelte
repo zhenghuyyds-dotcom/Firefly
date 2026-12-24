@@ -163,6 +163,8 @@ let selectedImageId = $state<string | null>(null);
 let imageRemoveLeft = $state(0);
 let imageRemoveTop = $state(0);
 let fileInputEl = $state<HTMLInputElement | null>(null);
+let headerImageBtnEl = $state<HTMLButtonElement | null>(null);
+let showImageFab = $state(false);
 
 let paneEl = $state<HTMLElement>();
 let editorEl = $state<HTMLDivElement>();
@@ -1563,6 +1565,19 @@ function handleViewportChange(): void {
 	if (selectedImageId) resetSelectedImage();
 	if (toolbarVisible) scheduleToolbarUpdate();
 	if (blockRailVisible && blockIndex >= 0) updateBlockRailForIndex(blockIndex);
+	updateImageFabVisibility();
+}
+
+function updateImageFabVisibility(): void {
+	if (!paneEl || !headerImageBtnEl) {
+		showImageFab = false;
+		return;
+	}
+	const paneRect = paneEl.getBoundingClientRect();
+	const btnRect = headerImageBtnEl.getBoundingClientRect();
+	const paneVisible = paneRect.top < window.innerHeight - 80 && paneRect.bottom > 120;
+	const btnVisible = btnRect.bottom > 8 && btnRect.top < window.innerHeight - 8;
+	showImageFab = paneVisible && !btnVisible;
 }
 
 onMount(() => {
@@ -1592,6 +1607,7 @@ onMount(() => {
 	window.addEventListener("scroll", handleViewportChange, true);
 	window.addEventListener("resize", handleViewportChange);
 	window.addEventListener("online", handleOnline);
+	requestAnimationFrame(updateImageFabVisibility);
 	return () => {
 		document.removeEventListener("selectionchange", handleSelectionChange);
 		document.removeEventListener("pointerdown", handleDocumentPointerDown);
@@ -1786,6 +1802,7 @@ onMount(() => {
 					<button
 						type="button"
 						class="image-upload-btn"
+						bind:this={headerImageBtnEl}
 						title={t.imageAddTitle}
 						aria-label={t.imageAddTitle}
 						disabled={imageBusy}
@@ -2176,5 +2193,23 @@ onMount(() => {
 
 	{#if saveMessage}
 		<p class="editor-toast" data-kind={saveMessage.kind} role="status">{saveMessage.text}</p>
+	{/if}
+
+	{#if showImageFab}
+		<button
+			type="button"
+			class="image-upload-btn image-fab"
+			title={t.imageAddTitle}
+			aria-label={t.imageAddTitle}
+			disabled={imageBusy}
+			onclick={pickImage}
+		>
+			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<rect x="3" y="3" width="18" height="18" rx="3"></rect>
+				<circle cx="8.5" cy="8.5" r="1.5"></circle>
+				<path d="M21 15l-5-5L5 21"></path>
+			</svg>
+			<span>{imageBusy ? t.imageUploading : t.imageAdd}</span>
+		</button>
 	{/if}
 </div>
