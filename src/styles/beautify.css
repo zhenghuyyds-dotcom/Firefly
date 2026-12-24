@@ -1,0 +1,535 @@
+/* =========================================================
+   Firefly-Diary — Delight layer
+   Zero-dependency micro-interactions inspired by modern
+   template / animation libraries. Pairs with scripts/enhance.ts.
+   ========================================================= */
+
+/* ---- Scroll progress bar ---- */
+.scroll-progress {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 4px;
+	z-index: 90;
+	pointer-events: none;
+	background: rgba(17, 17, 17, 0.1);
+}
+
+.scroll-progress span {
+	display: block;
+	width: 100%;
+	height: 100%;
+	transform: scaleX(0);
+	transform-origin: 0 50%;
+	background: linear-gradient(90deg, var(--coral), var(--sun) 34%, var(--acid) 58%, var(--sky));
+	box-shadow: 0 0 10px rgba(17, 17, 17, 0.18);
+	will-change: transform;
+}
+
+/* ---- Header scrolled state ---- */
+.site-header {
+	transition: box-shadow 0.25s ease;
+}
+
+html.is-scrolled .site-header {
+	box-shadow: 0 6px 0 rgba(17, 17, 17, 0.12);
+}
+
+/* ---- Brand stamp wobble ---- */
+.site-brand__stamp {
+	transition:
+		transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+		box-shadow 0.25s ease;
+}
+
+.site-brand:hover .site-brand__stamp {
+	transform: rotate(9deg) scale(1.08);
+	box-shadow: 4px 4px 0 rgba(17, 17, 17, 0.35);
+}
+
+/* ---- Button icon micro-interaction ---- */
+.btn > span[aria-hidden="true"] {
+	display: inline-block;
+	transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.btn:hover:not(:disabled) > span[aria-hidden="true"] {
+	transform: translateX(4px) rotate(-8deg);
+}
+
+.btn:active:not(:disabled) > span[aria-hidden="true"] {
+	transform: translateX(1px) rotate(0deg) scale(0.88);
+}
+
+/* ---- Eyebrow dot breathe ---- */
+@keyframes dot-breathe {
+	0%,
+	100% {
+		transform: scale(1);
+	}
+	50% {
+		transform: scale(1.32);
+	}
+}
+
+/* ---- Hero entrance ---- */
+@keyframes rise-in {
+	from {
+		opacity: 0;
+		translate: 0 26px;
+	}
+	to {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+
+@keyframes pop-in {
+	0% {
+		opacity: 0;
+		translate: 0 24px;
+		scale: 0.96;
+	}
+	60% {
+		opacity: 1;
+		scale: 1.015;
+	}
+	100% {
+		opacity: 1;
+		translate: 0 0;
+		scale: 1;
+	}
+}
+
+/* ---- Ambient motion for decorative shapes ---- */
+@keyframes blob-drift {
+	0%,
+	100% {
+		transform: rotate(-8deg) translate3d(0, 0, 0) scale(1);
+	}
+	50% {
+		transform: rotate(-2deg) translate3d(-18px, 16px, 0) scale(1.06);
+	}
+}
+
+@keyframes star-spin {
+	from {
+		transform: rotate(8deg);
+	}
+	to {
+		transform: rotate(368deg);
+	}
+}
+
+@keyframes circle-bob {
+	0%,
+	100% {
+		transform: translateY(0) rotate(0deg);
+	}
+	50% {
+		transform: translateY(-12px) rotate(10deg);
+	}
+}
+
+@keyframes dot-float {
+	0%,
+	100% {
+		transform: translateY(0) scale(1);
+	}
+	50% {
+		transform: translateY(-9px) scale(1.18);
+	}
+}
+
+@keyframes squiggle-wiggle {
+	0%,
+	100% {
+		transform: rotate(-12deg);
+	}
+	50% {
+		transform: rotate(-2deg) scale(1.08);
+	}
+}
+
+@keyframes bars-groove {
+	0%,
+	100% {
+		transform: rotate(12deg) translateY(0);
+	}
+	50% {
+		transform: rotate(4deg) translateY(-8px);
+	}
+}
+
+@keyframes sticker-wiggle {
+	0%,
+	100% {
+		transform: rotate(5deg);
+	}
+	50% {
+		transform: rotate(1deg) scale(1.04);
+	}
+}
+
+@keyframes orb-drift {
+	0%,
+	100% {
+		transform: translate(0, 0) scale(1);
+	}
+	50% {
+		transform: translate(-22px, 18px) scale(1.08);
+	}
+}
+
+/* ---- Hero spotlight ---- */
+.hero::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 0.35s ease;
+	background: radial-gradient(
+		460px circle at var(--spot-x, 62%) var(--spot-y, 30%),
+		rgba(223, 255, 46, 0.55),
+		rgba(255, 159, 243, 0.22) 40%,
+		transparent 70%
+	);
+}
+
+html[data-theme="dark"] .hero::after {
+	background: radial-gradient(
+		460px circle at var(--spot-x, 62%) var(--spot-y, 30%),
+		rgba(223, 255, 46, 0.16),
+		rgba(72, 219, 251, 0.08) 42%,
+		transparent 70%
+	);
+}
+
+/* ---- Hero collage card hover ---- */
+.memo-card,
+.mini-swatch-card,
+.mini-font-card {
+	transition:
+		transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+		box-shadow 0.28s ease;
+}
+
+.memo-card:hover {
+	transform: translateX(-50%) rotate(0.5deg) translateY(-6px);
+	box-shadow: 12px 15px 0 var(--ink);
+}
+
+.mini-swatch-card:hover {
+	transform: rotate(-2deg) translateY(-5px);
+	box-shadow: 8px 9px 0 var(--ink);
+}
+
+.mini-font-card:hover {
+	transform: rotate(1.5deg) translateY(-5px);
+	box-shadow: 8px 8px 0 var(--ink);
+}
+
+.memo-card__tape {
+	transition: transform 0.25s ease;
+}
+
+.memo-card:hover .memo-card__tape {
+	transform: translateX(-50%) rotate(2deg) scaleX(1.05);
+}
+
+.memo-card__dots span {
+	transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.memo-card:hover .memo-card__dots span:nth-child(1) {
+	transform: translateY(-4px) rotate(-10deg);
+}
+.memo-card:hover .memo-card__dots span:nth-child(2) {
+	transform: translateY(-6px) rotate(8deg);
+}
+.memo-card:hover .memo-card__dots span:nth-child(3) {
+	transform: translateY(-4px) rotate(-6deg);
+}
+.memo-card:hover .memo-card__dots span:nth-child(4) {
+	transform: translateY(-7px) rotate(10deg);
+}
+.memo-card:hover .memo-card__dots span:nth-child(5) {
+	transform: translateY(-4px) rotate(-8deg);
+}
+
+/* ---- Marquee pause on hover ---- */
+.marquee__track {
+	will-change: transform;
+}
+
+.marquee:hover .marquee__track {
+	animation-play-state: paused;
+}
+
+/* ---- Section heading highlight spring ---- */
+.section-head h2 em {
+	display: inline-block;
+	transition:
+		transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+		background-color 0.25s ease;
+}
+
+.section-head h2 em:hover {
+	transform: rotate(-2deg) scale(1.04);
+	background-color: var(--sun);
+}
+
+/* ---- Diary card tilt + sheen + tape/dots ---- */
+.diary-card {
+	transform-style: preserve-3d;
+	will-change: transform;
+}
+
+.diary-card::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	border-radius: inherit;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 0.25s ease;
+	background: radial-gradient(
+		260px circle at var(--mx, 50%) var(--my, 50%),
+		rgba(255, 255, 255, 0.42),
+		transparent 62%
+	);
+}
+
+.diary-card__tape {
+	transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.diary-card__palette span {
+	transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.diary-card:hover .diary-card__more i {
+	transform: translateX(5px) rotate(-8deg);
+}
+
+/* ---- Empty state face ---- */
+.empty-state__face {
+	transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.empty-state:hover .empty-state__face {
+	transform: rotate(7deg) scale(1.08);
+}
+
+/* ---- About strip orb + point icons ---- */
+.about-point__icon {
+	transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.about-point:hover .about-point__icon {
+	transform: rotate(8deg) scale(1.08);
+}
+
+/* ---- About cards ---- */
+.about-card {
+	--card-tilt: -1deg;
+	transition:
+		transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+		box-shadow 0.28s ease;
+}
+
+.about-card:nth-child(2) {
+	--card-tilt: 1deg;
+}
+.about-card:nth-child(3) {
+	--card-tilt: -0.6deg;
+}
+
+.about-card:hover {
+	transform: translateY(-5px) rotate(var(--card-tilt));
+	box-shadow: 9px 10px 0 var(--ink);
+}
+
+/* ---- CTA banner ---- */
+.cta-banner {
+	transition:
+		transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+		box-shadow 0.3s ease;
+}
+
+.cta-banner:hover {
+	transform: translateY(-4px);
+	box-shadow: 11px 13px 0 var(--ink);
+}
+
+.cta-banner::after {
+	transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cta-banner:hover::after {
+	transform: rotate(34deg) scale(1.14);
+}
+
+/* ---- Footer logo + links ---- */
+.site-footer__logo span {
+	transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.site-footer__logo:hover span {
+	transform: rotate(9deg) scale(1.1);
+}
+
+.site-footer__links a {
+	display: inline-block;
+	transition:
+		color 0.2s ease,
+		border-color 0.2s ease,
+		transform 0.2s ease;
+}
+
+.site-footer__links a:hover {
+	transform: translateY(-2px);
+}
+
+/* ---- Scroll reveal (classes added by enhance.ts) ---- */
+.reveal {
+	opacity: 0;
+	translate: 0 28px;
+	transition:
+		opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+		translate 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+	transition-delay: var(--reveal-delay, 0ms);
+}
+
+.reveal.is-visible {
+	opacity: 1;
+	translate: 0 0;
+}
+
+/* ---- About page intro ---- */
+@keyframes page-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.eyebrow__dot {
+		animation: dot-breathe 2.8s ease-in-out infinite;
+	}
+
+	.hero__badge-row {
+		animation: rise-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+	.hero-title {
+		animation: rise-in 0.7s 0.06s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+	.hero__lead {
+		animation: rise-in 0.7s 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+	.hero__actions {
+		animation: rise-in 0.7s 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+	.hero__note {
+		animation: rise-in 0.7s 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	.hero__collage {
+		animation: rise-in 0.85s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+	.hero__collage > .memo-card {
+		animation: pop-in 0.82s 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+	.hero__collage > .mini-swatch-card {
+		animation: pop-in 0.82s 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+	.hero__collage > .mini-font-card {
+		animation: pop-in 0.82s 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	.hero__blob {
+		animation: blob-drift 14s ease-in-out infinite;
+	}
+	.collage-shape--star {
+		animation: star-spin 24s linear infinite;
+	}
+	.collage-shape--circle {
+		animation: circle-bob 7s ease-in-out infinite;
+	}
+	.collage-shape--dot {
+		animation: dot-float 4.6s ease-in-out infinite;
+	}
+	.collage-shape--squiggle {
+		animation: squiggle-wiggle 6s ease-in-out infinite;
+	}
+	.collage-shape--bars {
+		animation: bars-groove 5.2s ease-in-out infinite;
+	}
+	.hero-title__sticker {
+		animation: sticker-wiggle 5.5s ease-in-out infinite;
+	}
+	.about-strip::before {
+		animation: orb-drift 16s ease-in-out infinite;
+	}
+
+	.about-page > .eyebrow {
+		animation: rise-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+	.about-page > h1 {
+		animation: rise-in 0.65s 0.06s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+	.about-page > .about-page__lead {
+		animation: rise-in 0.65s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.hero:hover::after {
+		opacity: 0.9;
+	}
+
+	.diary-card:hover {
+		transform: translate(-4px, -5px) rotate(0deg) perspective(900px) rotateX(var(--rx, 0deg))
+			rotateY(var(--ry, 0deg));
+	}
+
+	.diary-card:hover::after {
+		opacity: 1;
+	}
+
+	.diary-card:hover .diary-card__tape {
+		transform: rotate(0deg) scale(1.08);
+	}
+
+	.diary-card:nth-child(2n):hover .diary-card__tape {
+		transform: rotate(-2deg) scale(1.08);
+	}
+
+	.diary-card:hover .diary-card__palette span {
+		transform: translateY(-3px);
+	}
+	.diary-card:hover .diary-card__palette span:nth-child(2) {
+		transition-delay: 0.04s;
+	}
+	.diary-card:hover .diary-card__palette span:nth-child(3) {
+		transition-delay: 0.08s;
+	}
+	.diary-card:hover .diary-card__palette span:nth-child(4) {
+		transition-delay: 0.12s;
+	}
+}
+
+/* ---- Reduced motion: never hide reveal targets ---- */
+@media (prefers-reduced-motion: reduce) {
+	.reveal {
+		opacity: 1;
+		translate: none;
+	}
+}

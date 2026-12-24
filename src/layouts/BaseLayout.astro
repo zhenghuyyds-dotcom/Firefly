@@ -1,5 +1,6 @@
 ---
 import "@/styles/global.css";
+import "@/styles/beautify.css";
 import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 type HeaderUser = { username: string } | null;
@@ -57,6 +58,7 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 	</head>
 	<body class={bodyClass}>
 		<a class="skip-link" href="#main-content">{t.layout.skip}</a>
+		<div class="scroll-progress" aria-hidden="true"><span data-scroll-progress-bar></span></div>
 
 		<header class="site-header">
 			<div class="site-header__inner">
@@ -180,6 +182,9 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 				<span>{t.layout.footerSlogan}</span>
 			</div>
 		</footer>
+		<script>
+			import "@/scripts/enhance";
+		</script>
 		<script is:inline>
 			(() => {
 				const root = document.documentElement;
