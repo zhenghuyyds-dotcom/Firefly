@@ -50,6 +50,12 @@ export const PAPER_COLORS: readonly ColorOption[] = [
 	{ name: "青柠", nameEn: "Lime", value: "#d9f7e8" },
 	{ name: "蔷薇", nameEn: "Rose", value: "#f5d0e6" },
 	{ name: "牛仔蓝", nameEn: "Denim blue", value: "#dbe7f7" },
+	{ name: "燕麦", nameEn: "Oat", value: "#f0e6d8" },
+	{ name: "牛皮纸", nameEn: "Kraft", value: "#e8d5b5" },
+	{ name: "抹茶", nameEn: "Matcha", value: "#dce8c8" },
+	{ name: "鼠尾草", nameEn: "Sage", value: "#dfe8dc" },
+	{ name: "藕粉", nameEn: "Lotus pink", value: "#f3dcdc" },
+	{ name: "雾霾蓝", nameEn: "Haze blue", value: "#d6e4f0" },
 ];
 
 export const FONT_STYLES: readonly { name: string; value: FontStyleValue; sample: string }[] = [

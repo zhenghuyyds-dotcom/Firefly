@@ -3,6 +3,7 @@ import { onMount, tick, untrack } from "svelte";
 import { countWords, formatDateTime } from "@/lib/format";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import {
+	DEFAULT_PAPER_COLOR,
 	FONT_FAMILY_CSS,
 	FONT_STYLES,
 	type FontStyleValue,
@@ -10,6 +11,7 @@ import {
 	INK_COLORS,
 	isDarkColor,
 	normalizeHexColor,
+	PAPER_COLORS,
 } from "@/lib/palette";
 
 type EditorEntry = {
@@ -30,6 +32,8 @@ type PaletteKind = "none" | "ink" | "highlight" | "font";
 type BlockTag = "H1" | "H2" | "H3" | "P";
 type DropPosition = "before" | "after";
 const SAFE_FONT_FAMILY_RE = /^[A-Za-z0-9\s,'"-]+$/;
+const AUTO_SAVE_DELAY_MS = 1000;
+const AUTO_SAVE_RETRY_MS = 6000;
 const TOP_LEVEL_BLOCK_TAGS = new Set([
 	"P",
 	"DIV",
@@ -54,6 +58,8 @@ let {
 	initialHtml = "",
 	folders = [],
 	initialFolderId = null,
+	initialPaperColor = "",
+	defaultPaperColor = DEFAULT_PAPER_COLOR,
 	locale = "zh",
 }: {
 	entry?: EditorEntry | null;
@@ -61,6 +67,8 @@ let {
 	initialHtml?: string;
 	folders?: EditorFolder[];
 	initialFolderId?: number | null;
+	initialPaperColor?: string;
+	defaultPaperColor?: string;
 	locale?: Locale;
 } = $props();
 const dict = $derived(getDictionary(locale));
@@ -103,7 +111,7 @@ const initial = untrack(() => ({
 	diaryDate: entry?.diary_date ?? "",
 	weather: entry?.weather ?? "",
 	folderId: entry?.folder_id ?? initialFolderId ?? null,
-	paperColor: entry?.paper_color ?? "#fffdf5",
+	paperColor: entry?.paper_color ?? normalizeHexColor(initialPaperColor) ?? DEFAULT_PAPER_COLOR,
 	html: initialHtml ?? "",
 	updatedAt: entry?.updated_at ?? null,
 }));
@@ -130,6 +138,12 @@ let savedSnapshot = $state(
 let saving = $state(false);
 let saveMessage = $state<SaveMessage | null>(null);
 let editorReady = $state(false);
+let saveFailed = $state(false);
+let paperMenuOpen = $state(false);
+let pinnedColor = $state(
+	untrack(() => normalizeHexColor(defaultPaperColor) ?? DEFAULT_PAPER_COLOR),
+);
+let pinBusy = $state(false);
 
 let paneEl = $state<HTMLElement>();
 let editorEl = $state<HTMLDivElement>();
@@ -161,6 +175,8 @@ let formatState = $state({
 
 let savedRange: Range | null = null;
 let updateFrame: number | null = null;
+let saveInFlight: Promise<void> | null = null;
+let autoSaveTimer: number | null = null;
 
 let currentSnapshot = $derived(
 	makeSnapshot(contentHtml, title, entryDate, weather, folderValue, paperColor),
@@ -425,6 +441,9 @@ function handleEditorFocus(): void {
 
 function handleDocumentPointerDown(event: PointerEvent): void {
 	const target = event.target instanceof Element ? event.target : null;
+	if (paperMenuOpen && !target?.closest(".paper-picker")) {
+		paperMenuOpen = false;
+	}
 	if (blockMenuOpen && !target?.closest(".block-rail, .block-rail__menu")) {
 		blockMenuOpen = false;
 	}
@@ -960,6 +979,7 @@ function handleEditorInput(): void {
 	refreshFromEditor();
 	updateBlockRailFromSelection();
 	if (saveMessage?.kind === "error") saveMessage = null;
+	if (saveFailed) saveFailed = false;
 }
 
 function handlePaste(event: ClipboardEvent): void {
@@ -979,77 +999,152 @@ function handlePaste(event: ClipboardEvent): void {
 	afterFormat();
 }
 
-async function save(): Promise<void> {
-	if (saving) return;
+function clearAutoSaveTimer(): void {
+	if (autoSaveTimer !== null) {
+		window.clearTimeout(autoSaveTimer);
+		autoSaveTimer = null;
+	}
+}
+
+function scheduleAutoSave(delay: number): void {
+	clearAutoSaveTimer();
+	autoSaveTimer = window.setTimeout(() => {
+		autoSaveTimer = null;
+		void persistEntry(true);
+	}, delay);
+}
+
+async function persistEntry(auto: boolean): Promise<void> {
+	if (saveInFlight) {
+		await saveInFlight;
+		if (auto || !dirty) return;
+	}
 	const html = readEditorHtml();
-	if (!html) {
-		saveMessage = { kind: "error", text: t.saveEmpty };
-		editorEl?.focus();
+	const wasNew = savedId === null;
+	// A brand-new entry is only created once there is some text to save. Existing
+	// entries are saved even when cleared, so an empty page does not stay dirty.
+	if (!html && wasNew) {
+		if (!auto) {
+			saveMessage = { kind: "error", text: t.saveEmpty };
+			editorEl?.focus();
+		}
 		return;
 	}
-	const saveTitle = title.trim();
+	const captured = {
+		html,
+		title,
+		diaryDate: entryDate,
+		weather,
+		folderValue,
+		paperColor,
+		snapshot: makeSnapshot(html, title, entryDate, weather, folderValue, paperColor),
+	};
 	saving = true;
-	saveMessage = { kind: "info", text: t.saveInfo };
-	const wasNew = savedId === null;
+	saveMessage = auto ? null : { kind: "info", text: t.saveInfo };
+	const task = (async () => {
+		try {
+			const target = savedId ? `/api/entries/${encodeURIComponent(savedId)}` : "/api/entries";
+			const response = await fetch(target, {
+				method: savedId ? "PUT" : "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					title: captured.title.trim(),
+					content: captured.html,
+					content_format: "html",
+					diary_date: captured.diaryDate || "",
+					weather: captured.weather.trim(),
+					folder_id: captured.folderValue ? Number(captured.folderValue) : null,
+					paper_color: captured.paperColor,
+					style: { textColors: [], highlights: [], fontStyles: [] },
+				}),
+			});
+			const data = await response.json().catch(() => null);
+			if (response.status === 401) {
+				const next = savedId ? `/studio/edit/${savedId}` : "/studio/new";
+				window.location.href = `/login?next=${encodeURIComponent(next)}`;
+				return;
+			}
+			if (!response.ok || !data?.ok) {
+				throw new Error(data?.error ?? t.saveFailed);
+			}
+			const saved = data.entry as EditorEntry;
+			savedId = saved.public_id;
+			lastSavedAt = saved.updated_at;
+			savedSnapshot = captured.snapshot;
+			saveFailed = false;
+			if (wasNew) {
+				window.history.replaceState({}, "", `/studio/edit/${saved.public_id}`);
+			}
+			saveMessage = auto ? null : { kind: "success", text: t.saveSuccess };
+		} catch (error) {
+			saveFailed = true;
+			saveMessage = {
+				kind: "error",
+				text: error instanceof TypeError ? t.saveFailed : error instanceof Error ? error.message : t.saveFailed,
+			};
+		} finally {
+			saving = false;
+		}
+	})();
+	saveInFlight = task;
 	try {
-		const target = savedId ? `/api/entries/${encodeURIComponent(savedId)}` : "/api/entries";
-		const response = await fetch(target, {
-			method: savedId ? "PUT" : "POST",
+		await task;
+	} finally {
+		if (saveInFlight === task) saveInFlight = null;
+	}
+}
+
+function save(): void {
+	clearAutoSaveTimer();
+	void persistEntry(false);
+}
+
+$effect(() => {
+	const snapshot = currentSnapshot;
+	if (!editorReady) return;
+	if (snapshot === savedSnapshot) {
+		clearAutoSaveTimer();
+		return;
+	}
+	if (saving) return;
+	scheduleAutoSave(saveFailed ? AUTO_SAVE_RETRY_MS : AUTO_SAVE_DELAY_MS);
+	return () => clearAutoSaveTimer();
+});
+
+function selectPaperColor(value: string): void {
+	const color = normalizeHexColor(value);
+	if (!color) return;
+	paperColor = color;
+	if (saveMessage?.kind === "error") saveMessage = null;
+}
+
+async function togglePinColor(): Promise<void> {
+	if (pinBusy) return;
+	const next = pinnedColor === paperColor ? null : paperColor;
+	pinBusy = true;
+	try {
+		const response = await fetch("/api/preferences/paper", {
+			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify({
-				title: saveTitle,
-				content: html,
-				content_format: "html",
-				diary_date: entryDate || "",
-				weather: weather.trim(),
-				folder_id: folderValue ? Number(folderValue) : null,
-				paper_color: paperColor,
-				style: { textColors: [], highlights: [], fontStyles: [] },
-			}),
+			body: JSON.stringify({ paper_color: next }),
 		});
 		const data = await response.json().catch(() => null);
 		if (response.status === 401) {
-			const next = savedId ? `/studio/edit/${savedId}` : "/studio/new";
-			window.location.href = `/login?next=${encodeURIComponent(next)}`;
+			window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
 			return;
 		}
 		if (!response.ok || !data?.ok) {
-			throw new Error(data?.error ?? t.saveFailed);
+			throw new Error(data?.error ?? t.paperPinFailed);
 		}
-		const saved = data.entry as EditorEntry;
-		title = saved.title;
-		entryDate = saved.diary_date ?? "";
-		weather = saved.weather ?? "";
-		folderValue =
-			saved.folder_id !== null && saved.folder_id !== undefined ? String(saved.folder_id) : "";
-		paperColor = saved.paper_color;
-		savedId = saved.public_id;
-		lastSavedAt = saved.updated_at;
-		if (editorEl) {
-			editorEl.innerHTML = saved.content;
-			ensureEditorHasBlock(editorEl);
-			prepareEditorInputs(editorEl);
-			refreshFromEditor();
-		}
-		savedSnapshot = makeSnapshot(
-			contentHtml,
-			saved.title,
-			entryDate,
-			weather,
-			folderValue,
-			saved.paper_color,
-		);
-		if (wasNew) {
-			window.history.replaceState({}, "", `/studio/edit/${saved.public_id}`);
-		}
-		saveMessage = { kind: "success", text: t.saveSuccess };
+		pinnedColor = normalizeHexColor(data.default_paper_color) ?? DEFAULT_PAPER_COLOR;
+		if (saveMessage?.kind === "error") saveMessage = null;
 	} catch (error) {
 		saveMessage = {
 			kind: "error",
-			text: error instanceof TypeError ? t.saveFailed : error instanceof Error ? error.message : t.saveFailed,
+			text: error instanceof TypeError ? t.paperPinFailed : error instanceof Error ? error.message : t.paperPinFailed,
 		};
 	} finally {
-		saving = false;
+		pinBusy = false;
 	}
 }
 
@@ -1062,8 +1157,11 @@ function confirmLeave(event: MouseEvent): void {
 function handleKeydown(event: KeyboardEvent): void {
 	if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
 		event.preventDefault();
-		void save();
+		save();
 		return;
+	}
+	if (event.key === "Escape" && paperMenuOpen) {
+		paperMenuOpen = false;
 	}
 	if (event.key === "Escape" && toolbarVisible) {
 		toolbarVisible = false;
@@ -1077,6 +1175,20 @@ function handleBeforeUnload(event: BeforeUnloadEvent): void {
 	if (dirty) {
 		event.preventDefault();
 		event.returnValue = "";
+	}
+}
+
+function handleVisibilityChange(): void {
+	if (document.visibilityState === "hidden" && dirty && !saving) {
+		clearAutoSaveTimer();
+		void persistEntry(true);
+	}
+}
+
+function handleOnline(): void {
+	if (dirty && !saving) {
+		clearAutoSaveTimer();
+		void persistEntry(true);
 	}
 }
 
@@ -1108,13 +1220,18 @@ onMount(() => {
 	editorReady = true;
 	document.addEventListener("selectionchange", handleSelectionChange);
 	document.addEventListener("pointerdown", handleDocumentPointerDown);
+	document.addEventListener("visibilitychange", handleVisibilityChange);
 	window.addEventListener("scroll", handleViewportChange, true);
 	window.addEventListener("resize", handleViewportChange);
+	window.addEventListener("online", handleOnline);
 	return () => {
 		document.removeEventListener("selectionchange", handleSelectionChange);
 		document.removeEventListener("pointerdown", handleDocumentPointerDown);
+		document.removeEventListener("visibilitychange", handleVisibilityChange);
 		window.removeEventListener("scroll", handleViewportChange, true);
 		window.removeEventListener("resize", handleViewportChange);
+		window.removeEventListener("online", handleOnline);
+		clearAutoSaveTimer();
 		if (updateFrame !== null) cancelAnimationFrame(updateFrame);
 	};
 });
@@ -1137,18 +1254,16 @@ onMount(() => {
 			{#if lastSavedAt}
 				<span class="editor-saved-time">{t.lastSaved.replace("{time}", formatDateTime(lastSavedAt, locale))}</span>
 			{/if}
-			<span class="dirty-chip" class:dirty-chip--dirty={dirty}>
-				<span class="dirty-chip__dot" aria-hidden="true"></span>
-				{dirty ? t.dirty : t.synced}
-			</span>
-			<button
-				class="btn btn--small btn--primary editor-save-btn"
-				type="button"
-				onclick={save}
-				disabled={saving}
+			<span
+				class="dirty-chip"
+				class:dirty-chip--dirty={dirty && !saving}
+				class:dirty-chip--saving={saving}
+				role="status"
+				aria-live="polite"
 			>
-				{saving ? t.saving : savedId ? t.saveChanges : t.saveEntry}
-			</button>
+				<span class="dirty-chip__dot" aria-hidden="true"></span>
+				{saving ? t.saving : dirty ? t.dirty : t.autoSaved}
+			</span>
 		</div>
 	</header>
 
@@ -1172,17 +1287,80 @@ onMount(() => {
 					{/each}
 				</select>
 			</label>
-			<label class="paper-indicator" title={t.paperPickerTitle}>
-				<span class="paper-indicator__chip" style={paperDotStyle}></span>
-				<span>{t.currentPaper} <code>{paperColor.toUpperCase()}</code></span>
-				<input
-					class="paper-picker-input"
-					type="color"
+			<div class="paper-picker">
+				<button
+					type="button"
+					class="paper-indicator"
+					title={t.paperPickerTitle}
 					aria-label={t.paperPickerAria}
-					value={normalizeHexColor(paperColor) ?? "#fffdf5"}
-					oninput={(event) => (paperColor = event.currentTarget.value)}
-				/>
-			</label>
+					aria-expanded={paperMenuOpen}
+					onclick={() => (paperMenuOpen = !paperMenuOpen)}
+				>
+					<span class="paper-indicator__chip" style={paperDotStyle}></span>
+					<span>{t.currentPaper} <code>{paperColor.toUpperCase()}</code></span>
+					<span class="paper-indicator__caret" aria-hidden="true">▾</span>
+				</button>
+				{#if paperMenuOpen}
+					<div class="paper-popover" role="group" aria-label={t.paperPickerAria}>
+						<div class="paper-popover__head">
+							<span>{t.paperPresetsLabel}</span>
+							<button
+								type="button"
+								class="paper-pin-btn"
+								class:paper-pin-btn--active={pinnedColor === paperColor}
+								disabled={pinBusy || (pinnedColor === paperColor && pinnedColor === DEFAULT_PAPER_COLOR)}
+								onclick={togglePinColor}
+							>
+								{pinnedColor === paperColor
+									? pinnedColor === DEFAULT_PAPER_COLOR
+										? t.paperPinDefault
+										: t.paperUnpin
+									: t.paperPin}
+							</button>
+						</div>
+						<div class="paper-swatches">
+							{#if pinnedColor !== DEFAULT_PAPER_COLOR && !PAPER_COLORS.some((swatch) => swatch.value === pinnedColor)}
+								<button
+									type="button"
+									class="paper-swatch"
+									class:paper-swatch--active={paperColor === pinnedColor}
+									class:paper-swatch--pinned={true}
+									style={`background:${pinnedColor}`}
+									title={t.paperPinnedSwatch}
+									aria-label={t.paperPinnedSwatch}
+									aria-pressed={paperColor === pinnedColor}
+									onclick={() => selectPaperColor(pinnedColor)}
+								></button>
+							{/if}
+							{#each PAPER_COLORS as swatch (swatch.value)}
+								{@const label = swatchName(swatch)}
+								<button
+									type="button"
+									class="paper-swatch"
+									class:paper-swatch--active={paperColor === swatch.value}
+									class:paper-swatch--pinned={pinnedColor === swatch.value}
+									style={`background:${swatch.value}`}
+									title={pinnedColor === swatch.value ? `${label} · ${t.paperPinnedSwatch}` : label}
+									aria-label={pinnedColor === swatch.value ? `${label} · ${t.paperPinnedSwatch}` : label}
+									aria-pressed={paperColor === swatch.value}
+									onclick={() => selectPaperColor(swatch.value)}
+								></button>
+							{/each}
+						</div>
+						<label class="paper-custom">
+							<span>{t.paperCustomLabel}</span>
+							<input
+								class="paper-custom-input"
+								type="color"
+								value={normalizeHexColor(paperColor) ?? DEFAULT_PAPER_COLOR}
+								oninput={(event) => selectPaperColor(event.currentTarget.value)}
+							/>
+							<code>{paperColor.toUpperCase()}</code>
+						</label>
+						<p class="paper-popover__hint">{t.paperPinHint}</p>
+					</div>
+				{/if}
+			</div>
 			<div class="editor-counts" aria-live="polite">
 				<span><strong>{wordCount}</strong> {t.wordUnit}</span>
 				<span><strong>{charCount}</strong> {t.charUnit}</span>

@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
+  default_paper_color TEXT NOT NULL DEFAULT '#fffdf5',
   created_at TEXT NOT NULL
 );
 
@@ -167,6 +168,23 @@ async function ensureEntriesContentFormat(db: D1Database): Promise<void> {
 	}
 }
 
+async function ensureUsersPreferences(db: D1Database): Promise<void> {
+	const columns = await db
+		.prepare("SELECT name FROM pragma_table_info('users')")
+		.all<{ name: string }>();
+	if ((columns.results ?? []).some((column) => column.name === "default_paper_color")) return;
+	try {
+		await db
+			.prepare(
+				"ALTER TABLE users ADD COLUMN default_paper_color TEXT NOT NULL DEFAULT '#fffdf5'",
+			)
+			.run();
+	} catch (error) {
+		// Another isolate may have added the column between the check and the ALTER.
+		if (!/duplicate column name/i.test(String(error))) throw error;
+	}
+}
+
 async function ensureEntriesMetadata(db: D1Database): Promise<void> {
 	const columns = await db
 		.prepare("SELECT name FROM pragma_table_info('entries')")
@@ -210,9 +228,10 @@ async function ensureEntriesPrivateOnly(db: D1Database): Promise<void> {
 export async function ensureSchema(db: D1Database): Promise<void> {
 	if (!schemaPromise) {
 		schemaPromise = db
-			.batch(SCHEMA_STATEMENTS.map((statement) => db.prepare(statement)))
-			.then(() => rebuildUsersTable(db))
-			.then(() => ensureEntriesContentFormat(db))
+		.batch(SCHEMA_STATEMENTS.map((statement) => db.prepare(statement)))
+		.then(() => rebuildUsersTable(db))
+		.then(() => ensureUsersPreferences(db))
+		.then(() => ensureEntriesContentFormat(db))
 			.then(() => ensureEntriesMetadata(db))
 			.then(() => ensureEntriesPrivateOnly(db))
 			.then(() => undefined)

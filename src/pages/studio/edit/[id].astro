@@ -9,6 +9,7 @@ import { listUserFolders } from "@/lib/folders";
 import { displayEntryTitle } from "@/lib/format";
 import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 import { renderMarkdown, sanitizeRichHtml } from "@/lib/markdown";
+import { DEFAULT_PAPER_COLOR } from "@/lib/palette";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
@@ -56,6 +57,7 @@ const initialHtml = entry
 			initialHtml={initialHtml}
 			userName={user.username}
 			folders={folders.map((folder) => ({ id: folder.id, name: folder.name }))}
+			defaultPaperColor={user.default_paper_color ?? DEFAULT_PAPER_COLOR}
 			{locale}
 			client:load
 		/>

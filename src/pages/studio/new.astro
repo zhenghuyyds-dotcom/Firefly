@@ -5,6 +5,7 @@ import { getSessionUser } from "@/lib/auth";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { listUserFolders } from "@/lib/folders";
 import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
+import { DEFAULT_PAPER_COLOR } from "@/lib/palette";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
@@ -26,6 +27,8 @@ const initialFolderId = folders.some((folder) => folder.id === requestedFolderId
 		userName={user.username}
 		folders={folders.map((folder) => ({ id: folder.id, name: folder.name }))}
 		{initialFolderId}
+		initialPaperColor={user.default_paper_color ?? DEFAULT_PAPER_COLOR}
+		defaultPaperColor={user.default_paper_color ?? DEFAULT_PAPER_COLOR}
 		{locale}
 		client:load
 	/>

@@ -1,4 +1,5 @@
 import { AppError, clientIp, getCookie } from "./http";
+import { normalizePaperColor } from "./palette";
 
 export const SESSION_COOKIE = "firefly_session";
 export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
@@ -16,6 +17,7 @@ const encoder = new TextEncoder();
 export type SessionUser = {
 	id: number;
 	username: string;
+	default_paper_color?: string;
 };
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -141,18 +143,35 @@ export async function getSessionUser(
 	const tokenHash = await sha256Hex(token);
 	const row = await db
 		.prepare(
-			`SELECT u.id AS id, u.username AS username, s.expires_at AS expires_at
+			`SELECT u.id AS id, u.username AS username, u.default_paper_color AS default_paper_color, s.expires_at AS expires_at
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ?`,
 		)
 		.bind(tokenHash)
-		.first<{ id: number; username: string; expires_at: number }>();
+		.first<{ id: number; username: string; default_paper_color: string | null; expires_at: number }>();
 	if (!row) return null;
 	if (Number(row.expires_at) <= Date.now()) {
 		await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
 		return null;
 	}
-	return { id: Number(row.id), username: row.username };
+	return {
+		id: Number(row.id),
+		username: row.username,
+		default_paper_color: normalizePaperColor(row.default_paper_color),
+	};
+}
+
+export async function setDefaultPaperColor(
+	db: D1Database,
+	userId: number,
+	color: string,
+): Promise<string> {
+	const normalized = normalizePaperColor(color);
+	await db
+		.prepare("UPDATE users SET default_paper_color = ? WHERE id = ?")
+		.bind(normalized, userId)
+		.run();
+	return normalized;
 }
 
 export async function destroySession(db: D1Database, request: Request): Promise<void> {
