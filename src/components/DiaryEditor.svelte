@@ -162,6 +162,14 @@ let imageBusy = $state(false);
 let selectedImageId = $state<string | null>(null);
 let imageRemoveLeft = $state(0);
 let imageRemoveTop = $state(0);
+let imageToolbarLeft = $state(0);
+let imageToolbarTop = $state(0);
+let imageHandleLeft = $state(0);
+let imageHandleTop = $state(0);
+let imageAlign = $state<"left" | "center" | "right">("center");
+let imageHasCustomWidth = $state(false);
+let imageResizing = $state(false);
+let imageResizePercent = $state(0);
 let fileInputEl = $state<HTMLInputElement | null>(null);
 let headerImageBtnEl = $state<HTMLButtonElement | null>(null);
 let showImageFab = $state(false);
@@ -285,6 +293,16 @@ function normalizeEditorHtml(root: HTMLElement): string {
 	clone.querySelectorAll<HTMLElement>("figure[data-media-id]").forEach((figure) => {
 		figure.classList.add("diary-figure");
 		figure.removeAttribute("draggable");
+		const align = figure.dataset.align;
+		figure.dataset.align = align === "left" || align === "right" ? align : "center";
+		const width = Number.parseInt(figure.dataset.width ?? "", 10);
+		if (Number.isFinite(width) && width >= 12 && width <= 100) {
+			figure.dataset.width = String(width);
+			figure.style.width = `${width}%`;
+		} else {
+			figure.removeAttribute("data-width");
+			figure.style.removeProperty("width");
+		}
 	});
 	clone.querySelectorAll<HTMLElement>("figure[data-media-id] img, img[data-media-id]").forEach((img) => {
 		img.removeAttribute("draggable");
@@ -294,6 +312,10 @@ function normalizeEditorHtml(root: HTMLElement): string {
 	});
 	clone.querySelectorAll<HTMLElement>("[style]").forEach((element) => {
 		const parts: string[] = [];
+		if (element.matches("figure[data-media-id]")) {
+			const width = Number.parseInt(element.dataset.width ?? "", 10);
+			if (Number.isFinite(width) && width >= 12 && width <= 100) parts.push(`width:${width}%`);
+		}
 		const color = colorToHex(element.style.color);
 		if (color) parts.push(`color:${color}`);
 		const background = colorToHex(element.style.backgroundColor);
@@ -322,6 +344,9 @@ function prepareEditorInputs(root: HTMLElement): void {
 	root.querySelectorAll<HTMLElement>("figure[data-media-id]").forEach((figure) => {
 		figure.classList.add("diary-figure");
 		figure.setAttribute("contenteditable", "false");
+		if (figure.dataset.align !== "left" && figure.dataset.align !== "right") {
+			figure.dataset.align = "center";
+		}
 	});
 	root.querySelectorAll<HTMLImageElement>("figure[data-media-id] img, img[data-media-id]").forEach((img) => {
 		img.draggable = false;
@@ -372,16 +397,117 @@ function resetSelectedImage(): void {
 	});
 }
 
-function showImageRemoveButton(figure: HTMLElement): void {
+function selectedImageFigure(): HTMLElement | null {
+	if (!editorEl || !selectedImageId) return null;
+	return editorEl.querySelector<HTMLElement>(`figure[data-media-id="${selectedImageId}"]`);
+}
+
+function updateImageSelectionLayout(): void {
+	const figure = selectedImageFigure();
+	if (!figure) return;
 	const rect = figure.getBoundingClientRect();
-	const size = 34;
-	imageRemoveLeft = Math.round(Math.max(8, Math.min(window.innerWidth - size - 8, rect.right - size - 8)));
-	imageRemoveTop = Math.round(Math.max(8, rect.top + 8));
+	const imgRect = figure.querySelector("img")?.getBoundingClientRect() ?? rect;
+	const removeSize = 34;
+	imageRemoveLeft = Math.round(
+		Math.max(8, Math.min(window.innerWidth - removeSize - 8, imgRect.right - removeSize - 8)),
+	);
+	imageRemoveTop = Math.round(Math.max(8, imgRect.top + 8));
+	imageHandleLeft = Math.round(Math.max(12, Math.min(window.innerWidth - 12, imgRect.right)));
+	imageHandleTop = Math.round(
+		Math.max(30, Math.min(window.innerHeight - 30, imgRect.top + imgRect.height / 2)),
+	);
+	const toolbarSafeWidth = 220;
+	imageToolbarLeft = Math.round(
+		Math.max(8, Math.min(window.innerWidth - toolbarSafeWidth - 8, imgRect.left)),
+	);
+	const above = imgRect.top - 46;
+	imageToolbarTop = Math.round(
+		above >= 8 ? above : Math.max(8, Math.min(window.innerHeight - 46, imgRect.top + 8)),
+	);
+}
+
+function showImageRemoveButton(figure: HTMLElement): void {
 	selectedImageId = figure.dataset.mediaId ?? null;
+	const align = figure.dataset.align;
+	imageAlign = align === "left" || align === "right" ? align : "center";
+	imageHasCustomWidth = Boolean(figure.dataset.width);
 	editorEl?.querySelectorAll("figure.diary-figure--selected").forEach((element) => {
 		element.classList.remove("diary-figure--selected");
 	});
 	figure.classList.add("diary-figure--selected");
+	updateImageSelectionLayout();
+}
+
+function setImageAlign(align: "left" | "center" | "right"): void {
+	const figure = selectedImageFigure();
+	if (!figure) return;
+	figure.dataset.align = align;
+	imageAlign = align;
+	refreshFromEditor();
+	updateImageSelectionLayout();
+}
+
+function resetImageSize(): void {
+	const figure = selectedImageFigure();
+	if (!figure) return;
+	figure.removeAttribute("data-width");
+	figure.style.removeProperty("width");
+	imageHasCustomWidth = false;
+	refreshFromEditor();
+	updateImageSelectionLayout();
+}
+
+function startImageResize(event: PointerEvent): void {
+	const figure = selectedImageFigure();
+	const img = figure?.querySelector("img");
+	if (!figure || !img || !editorEl) return;
+	event.preventDefault();
+	event.stopPropagation();
+	const imgRect = img.getBoundingClientRect();
+	const editorStyle = getComputedStyle(editorEl);
+	const figureStyle = getComputedStyle(figure);
+	const contentWidth =
+		editorEl.clientWidth -
+		parseFloat(editorStyle.paddingLeft || "0") -
+		parseFloat(editorStyle.paddingRight || "0");
+	if (contentWidth <= 0) return;
+	const extraWidth =
+		parseFloat(figureStyle.paddingLeft || "0") +
+		parseFloat(figureStyle.paddingRight || "0") +
+		parseFloat(figureStyle.borderLeftWidth || "0") +
+		parseFloat(figureStyle.borderRightWidth || "0");
+	const startWidth = imgRect.width;
+	const startX = event.clientX;
+	const minPercent = Math.max(12, Math.min(100, ((80 + extraWidth) / contentWidth) * 100));
+	const previousUserSelect = document.body.style.userSelect;
+	document.body.style.userSelect = "none";
+	imageResizing = true;
+	imageResizePercent = Math.round(((startWidth + extraWidth) / contentWidth) * 100);
+	imageHasCustomWidth = true;
+	const onMove = (moveEvent: PointerEvent) => {
+		const delta = moveEvent.clientX - startX;
+		const percent = Math.max(
+			minPercent,
+			Math.min(100, ((startWidth + delta + extraWidth) / contentWidth) * 100),
+		);
+		const rounded = Math.round(percent);
+		figure.dataset.width = String(rounded);
+		figure.style.width = `${rounded}%`;
+		imageResizePercent = rounded;
+		updateImageSelectionLayout();
+	};
+	const onEnd = () => {
+		window.removeEventListener("pointermove", onMove);
+		window.removeEventListener("pointerup", onEnd);
+		window.removeEventListener("pointercancel", onEnd);
+		document.body.style.userSelect = previousUserSelect;
+		imageResizing = false;
+		refreshFromEditor();
+		updateImageSelectionLayout();
+	};
+	window.addEventListener("pointermove", onMove);
+	window.addEventListener("pointerup", onEnd);
+	window.addEventListener("pointercancel", onEnd);
 }
 
 function handleEditorImageClick(event: MouseEvent): boolean {
@@ -439,6 +565,7 @@ function insertImageFigure(url: string, id: string, originalName: string): void 
 	const figure = document.createElement("figure");
 	figure.className = "diary-figure";
 	figure.dataset.mediaId = id;
+	figure.dataset.align = "center";
 	figure.setAttribute("contenteditable", "false");
 	const img = document.createElement("img");
 	img.src = url;
@@ -677,7 +804,10 @@ function handleEditorFocus(): void {
 
 function handleDocumentPointerDown(event: PointerEvent): void {
 	const target = event.target instanceof Element ? event.target : null;
-	if (selectedImageId && !target?.closest("figure[data-media-id], .image-remove-btn")) {
+	if (
+		selectedImageId &&
+		!target?.closest("figure[data-media-id], .image-remove-btn, .image-toolbar, .image-resize-handle")
+	) {
 		resetSelectedImage();
 	}
 	if (folderMenuOpen && !target?.closest(".folder-picker")) {
@@ -1562,7 +1692,7 @@ function handleOnline(): void {
 }
 
 function handleViewportChange(): void {
-	if (selectedImageId) resetSelectedImage();
+	if (selectedImageId) updateImageSelectionLayout();
 	if (toolbarVisible) scheduleToolbarUpdate();
 	if (blockRailVisible && blockIndex >= 0) updateBlockRailForIndex(blockIndex);
 	updateImageFabVisibility();
@@ -1967,6 +2097,61 @@ onMount(() => {
 	</div>
 
 	{#if selectedImageId}
+		<div
+			class="image-toolbar"
+			role="toolbar"
+			aria-label={t.imageToolbarAria}
+			style={`left:${imageToolbarLeft}px;top:${imageToolbarTop}px`}
+		>
+			<button
+				type="button"
+				class="image-toolbar__btn"
+				class:image-toolbar__btn--active={imageAlign === "left"}
+				title={t.imageAlignLeft}
+				aria-label={t.imageAlignLeft}
+				aria-pressed={imageAlign === "left"}
+				onclick={() => setImageAlign("left")}
+			>
+				<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+					<path d="M2.5 3.5h11M2.5 8h7M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+				</svg>
+			</button>
+			<button
+				type="button"
+				class="image-toolbar__btn"
+				class:image-toolbar__btn--active={imageAlign === "center"}
+				title={t.imageAlignCenter}
+				aria-label={t.imageAlignCenter}
+				aria-pressed={imageAlign === "center"}
+				onclick={() => setImageAlign("center")}
+			>
+				<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+					<path d="M2.5 3.5h11M4.5 8h7M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+				</svg>
+			</button>
+			<button
+				type="button"
+				class="image-toolbar__btn"
+				class:image-toolbar__btn--active={imageAlign === "right"}
+				title={t.imageAlignRight}
+				aria-label={t.imageAlignRight}
+				aria-pressed={imageAlign === "right"}
+				onclick={() => setImageAlign("right")}
+			>
+				<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+					<path d="M2.5 3.5h11M6.5 8h7M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+				</svg>
+			</button>
+			<span class="image-toolbar__divider" aria-hidden="true"></span>
+			<button
+				type="button"
+				class="image-toolbar__btn image-toolbar__btn--text"
+				title={t.imageResetSize}
+				aria-label={t.imageResetSize}
+				disabled={!imageHasCustomWidth}
+				onclick={resetImageSize}
+			>{t.imageResetSizeShort}</button>
+		</div>
 		<button
 			type="button"
 			class="image-remove-btn"
@@ -1979,6 +2164,23 @@ onMount(() => {
 				<path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path>
 			</svg>
 		</button>
+		<div
+			class="image-resize-handle"
+			role="separator"
+			aria-orientation="vertical"
+			aria-label={t.imageResizeAria}
+			title={t.imageResizeAria}
+			style={`left:${imageHandleLeft}px;top:${imageHandleTop}px`}
+			onpointerdown={startImageResize}
+		>
+			<span class="image-resize-handle__grip" aria-hidden="true"></span>
+		</div>
+		{#if imageResizing}
+			<span
+				class="image-resize-badge"
+				style={`left:${imageHandleLeft}px;top:${imageHandleTop}px`}
+			>{imageResizePercent}%</span>
+		{/if}
 	{/if}
 	{#if toolbarVisible}
 		<div

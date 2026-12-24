@@ -93,7 +93,7 @@ assert.doesNotMatch(richHtml, /style="[^"]*font-family:url/);
 const mediaId = "0123456789abcdef01234567";
 const mediaHtml = sanitizeRichHtml(
   [
-    `<figure data-media-id="${mediaId}" class="evil" onclick="alert(1)">`,
+    `<figure data-media-id="${mediaId}" class="evil" data-align="right" data-width="64" style="width:64%;height:500px;background:url(javascript:alert(1))" onclick="alert(1)">`,
     `<img data-media-id="${mediaId}" src="/api/media/${mediaId}" alt="照片" onerror="alert(2)">`,
     "</figure>",
     '<figure data-media-id="bad-id"><img src="https://example.com/a.png"></figure>',
@@ -101,7 +101,9 @@ const mediaHtml = sanitizeRichHtml(
   ].join(""),
 );
 console.log("\n" + mediaHtml);
-assert.match(mediaHtml, new RegExp(`<figure class="diary-figure" data-media-id="${mediaId}">`));
+assert.match(mediaHtml, new RegExp(`<figure[^>]*class="diary-figure"[^>]*data-media-id="${mediaId}"[^>]*data-align="right"`));
+assert.match(mediaHtml, /<figure[^>]*style="width:64%"/);
+assert.match(mediaHtml, /<figure[^>]*data-width="64"/);
 assert.match(mediaHtml, new RegExp(`<img data-media-id="${mediaId}" src="/api/media/${mediaId}" alt="照片" loading="lazy" decoding="async" />`));
 assert.match(mediaHtml, /<figure><img src="https:\/\/example\.com\/a\.png" loading="lazy" decoding="async" \/><\/figure>/);
 assert.match(mediaHtml, /<img src="https:\/\/example\.com\/b\.png" loading="lazy" decoding="async" \/>/);

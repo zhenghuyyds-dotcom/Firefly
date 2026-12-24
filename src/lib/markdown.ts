@@ -142,7 +142,7 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 	allowedAttributes: {
 		a: ["href", "title", "target", "rel"],
 		img: ["src", "alt", "title", "loading", "decoding", "data-media-id"],
-		figure: ["class", "data-media-id"],
+		figure: ["class", "data-media-id", "data-align", "data-width", "style"],
 		code: ["class"],
 		span: ["class", "style", "data-ff"],
 		mark: ["class", "style"],
@@ -157,6 +157,7 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 		"*": {
 			color: [/^#[0-9a-f]{6}$/i],
 			"background-color": [/^#[0-9a-f]{6}$/i],
+			width: [/^\d{1,3}%$/],
 			"font-family": [/^[A-Za-z0-9\s,'"-]+$/],
 			"font-weight": [/^(normal|bold|bolder|lighter|[1-9]00)$/],
 			"font-style": [/^(normal|italic|oblique)$/],
@@ -196,9 +197,16 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 		}),
 		figure: (tagName, attribs) => {
 			const id = attribs["data-media-id"] ?? "";
-			const next: Record<string, string> = /^[a-f0-9]{24}$/.test(id)
-				? { class: "diary-figure", "data-media-id": id }
-				: {};
+			if (!/^[a-f0-9]{24}$/.test(id)) return { tagName, attribs: {} };
+			const next: Record<string, string> = { class: "diary-figure", "data-media-id": id };
+			const align = attribs["data-align"] ?? "";
+			next["data-align"] = align === "left" || align === "right" ? align : "center";
+			const widthMatch = /(?:^|;)\s*width\s*:\s*(\d{1,3})%/i.exec(attribs.style ?? "");
+			if (widthMatch) {
+				const width = Math.max(12, Math.min(100, Number(widthMatch[1])));
+				next.style = `width:${width}%`;
+				next["data-width"] = String(width);
+			}
 			return { tagName, attribs: next };
 		},
 		ul: (tagName, attribs) => {

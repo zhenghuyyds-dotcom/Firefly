@@ -7311,8 +7311,8 @@ html[data-theme="dark"] .folder-delete-confirm {
 	height: 34px;
 	padding: 0;
 	background: #ffd9d2;
-	color: var(--ink);
-	border: 2.5px solid var(--ink);
+	color: #111111;
+	border: 2.5px solid #111111;
 	border-radius: 50%;
 	cursor: pointer;
 	box-shadow: 3px 3px 0 rgba(17, 17, 17, 0.85);
@@ -7331,10 +7331,140 @@ html[data-theme="dark"] .folder-delete-confirm {
 	outline-offset: 2px;
 }
 
+.image-toolbar {
+	position: fixed;
+	z-index: 96;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 4px 5px;
+	background: #fffdf5;
+	color: #111111;
+	border: 2.5px solid #111111;
+	border-radius: 11px;
+	box-shadow: 3px 3px 0 rgba(17, 17, 17, 0.85);
+}
+
+.image-toolbar__btn {
+	display: inline-grid;
+	place-items: center;
+	min-width: 30px;
+	height: 30px;
+	padding: 0 7px;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: #111111;
+	font: inherit;
+	font-size: 0.72rem;
+	font-weight: 800;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.image-toolbar__btn:hover:not(:disabled) {
+	background: var(--acid);
+}
+
+.image-toolbar__btn--active,
+.image-toolbar__btn--active:hover:not(:disabled) {
+	background: #111111;
+	color: #fffdf5;
+}
+
+.image-toolbar__btn--text {
+	padding: 0 10px;
+	white-space: nowrap;
+}
+
+.image-toolbar__btn:disabled {
+	opacity: 0.38;
+	cursor: default;
+}
+
+.image-toolbar__btn:focus-visible {
+	outline: 3px solid var(--acid);
+	outline-offset: 2px;
+}
+
+.image-toolbar__divider {
+	width: 1.5px;
+	height: 20px;
+	margin: 0 3px;
+	background: rgba(17, 17, 17, 0.25);
+}
+
+.image-resize-handle {
+	position: fixed;
+	z-index: 96;
+	display: grid;
+	place-items: center;
+	width: 18px;
+	height: 48px;
+	margin-left: -9px;
+	margin-top: -24px;
+	border-radius: 999px;
+	background: #111111;
+	border: 2.5px solid #fffdf5;
+	box-shadow: 2px 2px 0 rgba(17, 17, 17, 0.55);
+	cursor: ew-resize;
+	touch-action: none;
+	user-select: none;
+}
+
+.image-resize-handle:hover {
+	background: var(--acid);
+	border-color: #111111;
+}
+
+.image-resize-handle__grip {
+	width: 3px;
+	height: 18px;
+	border-left: 1.5px solid #fffdf5;
+	border-right: 1.5px solid #fffdf5;
+	opacity: 0.95;
+}
+
+.image-resize-handle:hover .image-resize-handle__grip {
+	border-color: #111111;
+}
+
+.image-resize-badge {
+	position: fixed;
+	z-index: 97;
+	transform: translate(-50%, -165%);
+	padding: 3px 7px;
+	border-radius: 999px;
+	background: #111111;
+	color: #fffdf5;
+	font-size: 0.68rem;
+	font-weight: 800;
+	line-height: 1.2;
+	pointer-events: none;
+	white-space: nowrap;
+}
+
 .prose figure.diary-figure {
 	display: flex;
 	justify-content: center;
 	margin: 1.6em auto;
+	max-width: 100%;
+}
+
+.prose figure.diary-figure[data-align="left"] {
+	justify-content: flex-start;
+	margin-left: 0;
+	margin-right: auto;
+}
+
+.prose figure.diary-figure[data-align="right"] {
+	justify-content: flex-end;
+	margin-left: auto;
+	margin-right: 0;
+}
+
+.prose figure.diary-figure[data-width] img {
+	width: 100%;
 }
 
 .prose figure.diary-figure img {
@@ -7350,14 +7480,28 @@ html[data-theme="dark"] .folder-delete-confirm {
 .rich-editor figure.diary-figure {
 	display: flex;
 	justify-content: center;
-	margin: 22px 0;
+	margin: 22px auto;
 	padding: 8px;
 	border: 2px dashed transparent;
 	border-radius: 12px;
 	cursor: pointer;
+	box-sizing: border-box;
+	max-width: 100%;
 	transition:
 		border-color 0.12s ease,
 		background-color 0.12s ease;
+}
+
+.rich-editor figure.diary-figure[data-align="left"] {
+	justify-content: flex-start;
+	margin-left: 0;
+	margin-right: auto;
+}
+
+.rich-editor figure.diary-figure[data-align="right"] {
+	justify-content: flex-end;
+	margin-left: auto;
+	margin-right: 0;
 }
 
 .rich-editor figure.diary-figure:hover {
@@ -7379,6 +7523,10 @@ html[data-theme="dark"] .folder-delete-confirm {
 	box-shadow: 6px 6px 0 rgba(17, 17, 17, 0.85);
 	user-select: none;
 	-webkit-user-drag: none;
+}
+
+.rich-editor figure.diary-figure[data-width] img {
+	width: 100%;
 }
 
 @media (max-width: 600px) {
