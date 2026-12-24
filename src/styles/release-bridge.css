@@ -199,16 +199,97 @@ html[data-theme="dark"] .site-header {
 	outline-offset: 1px;
 }
 
-.site-footer .site-footer__wordmark {
+/* Keep the release navigation readable on the fixed-dark header. */
+.site-header .site-nav__link--desk,
+.site-header .site-nav__link--desk:hover,
+.site-header .site-nav__link--desk[aria-current="page"] {
+	background: transparent;
+	border-color: transparent;
+	box-shadow: none;
+	color: rgba(253, 248, 238, 0.82);
+	transform: none;
+}
+
+.site-header .site-nav__link--desk:hover,
+.site-header .site-nav__link--desk[aria-current="page"] {
+	color: var(--gold-bright);
+}
+
+/* Neutralize the legacy highlighter/tilt treatment on editorial headings. */
+.section-head h2 em,
+.page-hero h1 em,
+.auth-aside__title em,
+.about-page h1 em,
+.studio-hero__accent {
+	display: inline;
+	padding: 0 0.06em;
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	color: var(--gold-deep);
+	font-style: italic;
+	transform: none;
+}
+
+.section-head h2 em:hover,
+.page-hero h1 em:hover,
+.auth-aside__title em:hover,
+.about-page h1 em:hover,
+.studio-hero__accent:hover {
+	background: transparent;
+	color: var(--gold-deep);
+	transform: none;
+}
+
+html[data-theme="dark"] .section-head h2 em,
+html[data-theme="dark"] .page-hero h1 em,
+html[data-theme="dark"] .auth-aside__title em,
+html[data-theme="dark"] .about-page h1 em,
+html[data-theme="dark"] .studio-hero__accent,
+html[data-theme="dark"] .section-head h2 em:hover,
+html[data-theme="dark"] .page-hero h1 em:hover {
+	color: var(--gold);
+	background: transparent;
+	transform: none;
+}
+
+/* The release footer gives every span inside the logo a stamp box. Only the
+   actual stamp should get that box; the wordmark stays plain text. */
+.site-footer .site-footer__logo .site-footer__stamp {
+	display: grid;
+	place-items: center;
+	flex: 0 0 auto;
+	width: 32px;
+	height: 32px;
+	background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+	color: #14271f;
+	border-radius: 9px;
+	font-family: var(--font-display);
+	font-size: 1.08rem;
+	font-weight: 700;
+	line-height: 1;
+	transform: none;
+}
+
+.site-footer .site-footer__logo:hover .site-footer__stamp {
+	transform: none;
+}
+
+.site-footer .site-footer__logo .site-footer__wordmark,
+html[data-theme="dark"] .site-footer .site-footer__logo .site-footer__wordmark {
+	display: inline;
+	width: auto;
+	height: auto;
+	padding: 0;
+	background: transparent;
 	color: #fffaf0;
+	border-radius: 0;
 	font-family: var(--font-display);
 	font-size: 1.55rem;
 	font-weight: 600;
 	letter-spacing: -0.01em;
-}
-
-.site-footer .site-footer__stamp {
-	color: #14271f;
+	line-height: 1.1;
 }
 
 html[data-theme="dark"] .site-footer {
@@ -361,6 +442,25 @@ html[data-theme="dark"] .cta-banner {
 
 html[data-theme="dark"] .diary-card__foot {
 	background: transparent;
+}
+
+/* Paper colours are authored content, not chrome: keep each diary's own
+   paper and ink in dark theme so excerpts, dates and words stay readable. */
+html[data-theme="dark"] .diary-card.spotlight-card {
+	background-color: var(--diary-paper, #fffdf5);
+	color: var(--diary-ink, #142820);
+	border-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="dark"] .diary-card.spotlight-card .diary-card__title {
+	color: var(--diary-ink, #142820);
+}
+
+html[data-theme="dark"] .diary-card.spotlight-card .diary-card__excerpt,
+html[data-theme="dark"] .diary-card.spotlight-card .diary-card__top,
+html[data-theme="dark"] .diary-card.spotlight-card .diary-card__palette small,
+html[data-theme="dark"] .diary-card.spotlight-card .diary-card__more small {
+	color: var(--diary-muted, rgba(20, 40, 32, 0.68));
 }
 
 html[data-theme="dark"] .empty-state {

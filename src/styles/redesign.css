@@ -397,11 +397,14 @@ p {
 	align-items: center;
 	padding: 8px 13px;
 	border-radius: 9px;
+	border: 1px solid transparent;
+	box-shadow: none;
 	color: rgba(253, 248, 238, 0.7);
 	font-size: 0.86rem;
 	font-weight: 600;
 	letter-spacing: 0.02em;
 	text-decoration: none;
+	transform: none;
 	transition:
 		color 0.2s ease,
 		background-color 0.2s ease;
@@ -410,11 +413,16 @@ p {
 .site-nav__link:hover {
 	color: #fffaf0;
 	background: rgba(255, 255, 255, 0.06);
+	border-color: transparent;
+	box-shadow: none;
+	transform: none;
 }
 
 .site-nav__link[aria-current="page"] {
 	color: var(--gold-bright);
 	background: rgba(255, 217, 138, 0.08);
+	border-color: transparent;
+	box-shadow: none;
 }
 
 .site-nav__link[aria-current="page"]::after {
@@ -551,10 +559,20 @@ p {
 	overflow: hidden;
 	display: flex;
 	flex-direction: column;
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	gap: 0;
 	min-height: min(840px, 100svh);
 	background:
 		radial-gradient(120% 110% at 86% 0%, #1c3c2f 0%, #10251d 44%, #0b1914 100%);
 	color: #fdf8ee;
+	border-bottom: 0;
+}
+
+.hero::before {
+	content: none;
 }
 
 .hero__rays {
@@ -681,6 +699,8 @@ p {
 .hero__lead strong {
 	color: #fffaf0;
 	font-weight: 700;
+	background: none;
+	padding: 0;
 }
 
 .hero__actions {
@@ -3964,7 +3984,15 @@ p {
 		gap: 18px;
 	}
 
+	/* In a column flex container, a 420px flex-basis becomes height.
+	   Keep the title at its natural height on narrow screens. */
+	.section-head__title-wrap {
+		flex: 0 0 auto;
+		width: 100%;
+	}
+
 	.section-head__aside {
+		flex: 0 0 auto;
 		flex-basis: auto;
 		width: 100%;
 	}
