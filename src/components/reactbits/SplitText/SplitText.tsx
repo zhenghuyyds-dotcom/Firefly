@@ -1,12 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { SplitText as GSAPSplitText } from 'gsap/SplitText';
-import { useGSAP } from '@gsap/react';
-
-gsap.registerPlugin(ScrollTrigger, GSAPSplitText, useGSAP);
+import type { SplitText as GSAPSplitText } from 'gsap/SplitText';
 
 export type SplitTextEffect = 'rise' | 'fade' | 'blur' | 'flip' | 'pop' | 'skew' | 'wave';
 
@@ -132,10 +127,22 @@ const SplitText = ({
     };
   }, [fontsLoaded]);
 
-  useGSAP(
-    () => {
-      const el = ref.current;
-      if (!el || !text || !fontsLoaded) return;
+  useEffect(() => {
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+
+    const start = async () => {
+      const [{ gsap }, { ScrollTrigger }, { SplitText: GSAPSplitText }] = await Promise.all([
+        import('gsap'),
+        import('gsap/ScrollTrigger'),
+        import('gsap/SplitText')
+      ]);
+      if (cancelled) return;
+      gsap.registerPlugin(ScrollTrigger, GSAPSplitText);
+
+      const ctx = gsap.context(() => {
+        const el = ref.current;
+        if (!el || !text || !fontsLoaded) return;
       el.getBoundingClientRect();
       if (!fontsAreLoaded()) {
         setFontsLoaded(false);
@@ -395,46 +402,53 @@ const SplitText = ({
       el.addEventListener('pointerleave', onLeave);
       el.addEventListener('click', onClick);
 
-      return () => {
-        cancelAnimationFrame(raf);
-        queued?.kill();
-        busy?.kill();
-        el.removeEventListener('pointerenter', onEnter);
-        el.removeEventListener('pointermove', onMove);
-        el.removeEventListener('pointerleave', onLeave);
-        el.removeEventListener('click', onClick);
-        movers.forEach(node => {
-          node.style.translate = '';
-        });
-        ScrollTrigger.getAll().forEach(st => {
-          if (st.trigger === el) st.kill();
-        });
-        splitInstance.revert();
-      };
-    },
-    {
-      dependencies: [
-        text,
-        delay,
-        duration,
-        ease,
-        splitType,
-        JSON.stringify(from),
-        JSON.stringify(to),
-        threshold,
-        rootMargin,
-        staggerFrom,
-        mask,
-        effect,
-        trigger,
-        loop,
-        loopDelay,
-        fontsLoaded
-      ],
-      scope: ref,
-      revertOnUpdate: true
-    }
-  );
+        return () => {
+          cancelAnimationFrame(raf);
+          queued?.kill();
+          busy?.kill();
+          el.removeEventListener('pointerenter', onEnter);
+          el.removeEventListener('pointermove', onMove);
+          el.removeEventListener('pointerleave', onLeave);
+          el.removeEventListener('click', onClick);
+          movers.forEach(node => {
+            node.style.translate = '';
+          });
+          ScrollTrigger.getAll().forEach(st => {
+            if (st.trigger === el) st.kill();
+          });
+          splitInstance.revert();
+        };
+      }, ref);
+      cleanup = () => ctx.revert();
+    };
+
+    start().catch(error => {
+      console.error('SplitText animation failed to initialise', error);
+      setReady(true);
+    });
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [
+    text,
+    delay,
+    duration,
+    ease,
+    splitType,
+    JSON.stringify(from),
+    JSON.stringify(to),
+    threshold,
+    rootMargin,
+    staggerFrom,
+    mask,
+    effect,
+    trigger,
+    loop,
+    loopDelay,
+    fontsLoaded
+  ]);
 
   const Tag = tag || 'p';
   const clip =
