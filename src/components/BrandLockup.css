@@ -1,4 +1,4 @@
-/* Full Happy Diary lockup: one ElectricLogo silhouette on an ink badge. */
+/* Four-character 快乐日记 wordmark rendered by ElectricLogo on an ink badge. */
 
 .electric-lockup {
 	position: relative;
@@ -14,79 +14,47 @@
 }
 
 .electric-lockup--header {
-	width: 140px;
-	height: 46px;
+	width: 172px;
+	height: 48px;
 	border-radius: 10px;
-	background: radial-gradient(circle at 50% 42%, #242b12 0%, #111111 72%);
+	background: radial-gradient(ellipse at 50% 48%, #283018 0%, #15180f 58%, #0b0c08 100%);
 	box-shadow:
-		3px 3px 0 rgba(17, 17, 17, 0.28),
-		inset 0 0 0 1px rgba(223, 255, 46, 0.18);
-}
-
-.electric-lockup--header[data-locale="en"] {
-	width: 160px;
+		3px 3px 0 rgba(17, 17, 17, 0.3),
+		inset 0 0 0 1px rgba(223, 255, 46, 0.2);
 }
 
 .electric-lockup__static {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	justify-content: center;
+	width: 100%;
 	height: 100%;
-	padding: 0 10px;
-	color: #fffdf5;
+	padding-left: 0.08em;
+	color: var(--acid);
+	font-family: var(--font-sans);
+	font-size: 1.68rem;
+	font-weight: 900;
+	line-height: 1;
+	letter-spacing: 0.08em;
+	white-space: nowrap;
 	pointer-events: none;
 	transition: opacity 0.18s ease;
 }
 
-.electric-lockup__stamp {
-	display: grid;
-	place-items: center;
-	flex: none;
-	width: 28px;
-	height: 28px;
-	border-radius: 5px;
-	background: var(--acid);
-	color: var(--ink);
-	font-family: var(--font-display);
-	font-size: 1.08rem;
-	font-weight: 900;
-	font-style: italic;
-	line-height: 1;
-	transform: rotate(-4deg);
-	box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
-}
-
-.electric-lockup__name {
-	display: flex;
-	flex-direction: column;
-	gap: 3px;
-	font-family: var(--font-sans);
-	font-size: 0.92rem;
-	font-weight: 900;
-	line-height: 1.05;
-	letter-spacing: 0.04em;
-	white-space: nowrap;
-}
-
-.electric-lockup__name small {
-	font-size: 0.55rem;
-	font-weight: 600;
-	line-height: 1.1;
-	letter-spacing: 0.11em;
-	opacity: 0.72;
-}
-
-.electric-lockup[data-locale="en"] .electric-lockup__name {
-	font-size: 0.9rem;
-	letter-spacing: 0.01em;
-}
-
-.electric-lockup[data-locale="en"] .electric-lockup__name small {
-	letter-spacing: 0.04em;
-}
-
-.electric-lockup.is-painted .electric-lockup__static {
-	opacity: 0;
+/*
+ * ElectricLogo's `scale` is relative to its own container. The 720x160 stage
+ * lets scale={0.2} draw the wordmark at about 136x32 inside the 172x48 badge;
+ * the stage's transparent margins are clipped by the badge.
+ */
+.electric-lockup__stage {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	z-index: 1;
+	width: 720px;
+	height: 160px;
+	transform: translate(-50%, -50%);
+	pointer-events: none;
 }
 
 .electric-lockup .electric-lockup__canvas {
@@ -98,35 +66,26 @@
 	border-radius: inherit;
 }
 
+.electric-lockup.is-painted .electric-lockup__static {
+	opacity: 0;
+}
+
 @media (max-width: 480px) {
 	.electric-lockup--header {
-		width: 126px;
+		width: 136px;
 		height: 42px;
 		border-radius: 9px;
 	}
 
-	.electric-lockup--header[data-locale="en"] {
-		width: 146px;
-	}
-
 	.electric-lockup__static {
-		gap: 7px;
-		padding: 0 8px;
+		font-size: 1.34rem;
+		letter-spacing: 0.07em;
+		padding-left: 0.07em;
 	}
 
-	.electric-lockup__stamp {
-		width: 25px;
-		height: 25px;
-		font-size: 1rem;
-	}
-
-	.electric-lockup__name {
-		font-size: 0.84rem;
-	}
-
-	.electric-lockup__name small {
-		font-size: 0.5rem;
-		letter-spacing: 0.09em;
+	.electric-lockup__stage {
+		width: 600px;
+		height: 132px;
 	}
 }
 
