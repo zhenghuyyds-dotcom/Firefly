@@ -179,6 +179,9 @@ let imageResizePercent = $state(0);
 let fileInputEl = $state<HTMLInputElement | null>(null);
 let headerImageBtnEl = $state<HTMLButtonElement | null>(null);
 let showImageFab = $state(false);
+let attachmentBusy = $state(false);
+let attachmentInputEl = $state<HTMLInputElement | null>(null);
+let fileDragActive = $state(false);
 
 let paneEl = $state<HTMLElement>();
 let editorEl = $state<HTMLDivElement>();
@@ -318,6 +321,16 @@ function normalizeEditorHtml(root: HTMLElement): string {
 			figure.style.removeProperty("width");
 		}
 	});
+	clone.querySelectorAll<HTMLElement>("figure[data-attachment-id]").forEach((figure) => {
+		const id = figure.dataset.attachmentId ?? "";
+		if (!/^[a-f0-9]{24}$/.test(id)) {
+			figure.remove();
+			return;
+		}
+		figure.className = "diary-attachment";
+		figure.removeAttribute("draggable");
+		figure.removeAttribute("style");
+	});
 	clone.querySelectorAll<HTMLElement>("figure[data-media-id] img, img[data-media-id]").forEach((img) => {
 		img.removeAttribute("draggable");
 	});
@@ -362,6 +375,10 @@ function prepareEditorInputs(root: HTMLElement): void {
 			figure.dataset.align = "center";
 		}
 	});
+	root.querySelectorAll<HTMLElement>("figure[data-attachment-id]").forEach((figure) => {
+		figure.className = "diary-attachment";
+		figure.setAttribute("contenteditable", "false");
+	});
 	root.querySelectorAll<HTMLImageElement>("figure[data-media-id] img, img[data-media-id]").forEach((img) => {
 		img.draggable = false;
 	});
@@ -378,7 +395,7 @@ function readEditorText(): string {
 function readEditorHtml(): string {
 	if (!editorEl) return "";
 	const text = readEditorText();
-	const hasMedia = Boolean(editorEl.querySelector("img[data-media-id]"));
+	const hasMedia = Boolean(editorEl.querySelector("img[data-media-id], figure[data-attachment-id]"));
 	if (!text.trim() && !hasMedia) return "";
 	return normalizeEditorHtml(editorEl);
 }
@@ -391,7 +408,7 @@ function refreshFromEditor(): void {
 	});
 	plainText = readEditorText();
 	contentHtml = readEditorHtml();
-	const hasMedia = Boolean(editorEl.querySelector("img[data-media-id]"));
+	const hasMedia = Boolean(editorEl.querySelector("img[data-media-id], figure[data-attachment-id]"));
 	editorEl.dataset.empty = plainText.trim() || hasMedia ? "false" : "true";
 	if (selectedImageId && !editorEl.querySelector(`figure[data-media-id="${selectedImageId}"]`)) {
 		selectedImageId = null;
@@ -674,6 +691,159 @@ async function handleImageInput(event: Event): Promise<void> {
 	const files = Array.from(input.files ?? []);
 	input.value = "";
 	if (files.length) await uploadImages(files);
+}
+
+function isImageFile(file: File): boolean {
+	return file.type.startsWith("image/") || /\.(jpe?g|png|webp|gif)$/i.test(file.name);
+}
+
+function formatAttachmentSize(bytes: number): string {
+	if (!Number.isFinite(bytes) || bytes < 0) return "";
+	if (bytes < 1024) return `${Math.round(bytes)} B`;
+	const units = ["KB", "MB", "GB"];
+	let value = bytes / 1024;
+	let unitIndex = 0;
+	while (value >= 1024 && unitIndex < units.length - 1) {
+		value /= 1024;
+		unitIndex += 1;
+	}
+	return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${units[unitIndex]}`;
+}
+
+function insertAttachmentFigure(url: string, id: string, originalName: string, size: number): void {
+	if (!editorEl) return;
+	const name = originalName || "attachment";
+	const figure = document.createElement("figure");
+	figure.className = "diary-attachment";
+	figure.dataset.attachmentId = id;
+	figure.setAttribute("contenteditable", "false");
+
+	const icon = document.createElement("span");
+	icon.className = "diary-attachment__icon";
+	icon.setAttribute("aria-hidden", "true");
+	icon.textContent = "↓";
+
+	const meta = document.createElement("span");
+	meta.className = "diary-attachment__meta";
+	const nameEl = document.createElement("span");
+	nameEl.className = "diary-attachment__name";
+	nameEl.textContent = name;
+	nameEl.title = name;
+	const sizeEl = document.createElement("span");
+	sizeEl.className = "diary-attachment__size";
+	sizeEl.textContent = formatAttachmentSize(size);
+	meta.append(nameEl, sizeEl);
+
+	const download = document.createElement("a");
+	download.className = "diary-attachment__download";
+	download.href = url;
+	download.download = name;
+	download.textContent = t.attachmentDownload;
+	download.title = t.attachmentFileAria.replace("{name}", name);
+	download.setAttribute("aria-label", t.attachmentFileAria.replace("{name}", name));
+	figure.append(icon, meta, download);
+
+	let anchor = imageAnchorBlock && editorEl.contains(imageAnchorBlock) ? imageAnchorBlock : null;
+	if (!anchor && imageTargetRange) {
+		anchor = closestTopLevelBlock(imageTargetRange.startContainer);
+	}
+	if (anchor && anchor.parentElement === editorEl) {
+		const anchorOnlyBlock = editorEl.children.length === 1;
+		const anchorEmpty =
+			anchorOnlyBlock &&
+			!(anchor.textContent || "").replace(/[\u200b\u00a0]/g, " ").trim() &&
+			!anchor.querySelector("img, input, hr, table, pre, figure");
+		if (anchorEmpty) {
+			editorEl.insertBefore(figure, anchor);
+			anchor.remove();
+		} else {
+			anchor.after(figure);
+		}
+	} else {
+		editorEl.appendChild(figure);
+	}
+	let next = figure.nextElementSibling as HTMLElement | null;
+	if (!next) {
+		next = document.createElement("p");
+		next.innerHTML = "<br>";
+		figure.after(next);
+	}
+	imageAnchorBlock = figure;
+	refreshFromEditor();
+	placeCaretAtEnd(next);
+	window.setTimeout(() => updateBlockRailForIndex(blockIndexForNode(figure)), 0);
+}
+
+async function uploadAttachments(files: File[]): Promise<void> {
+	if (!files.length || attachmentBusy) return;
+	attachmentBusy = true;
+	let uploaded = 0;
+	try {
+		for (const file of files) {
+			if (file.size > 20 * 1024 * 1024) throw new Error(t.attachmentTooLarge);
+			const form = new FormData();
+			form.append("file", file, file.name || "attachment");
+			const response = await fetch("/api/attachments", { method: "POST", body: form });
+			const data = (await response.json().catch(() => null)) as
+				| {
+						ok?: boolean;
+						error?: string;
+						attachment?: { id: string; url: string; name: string; size: number };
+				  }
+				| null;
+			if (response.status === 401) {
+				window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+				return;
+			}
+			if (!response.ok || !data?.ok || !data.attachment) {
+				throw new Error(data?.error ?? t.attachmentUploadFailed);
+			}
+			insertAttachmentFigure(
+				data.attachment.url,
+				data.attachment.id,
+				data.attachment.name || file.name,
+				data.attachment.size ?? file.size,
+			);
+			uploaded += 1;
+		}
+		if (uploaded > 0) saveMessage = { kind: "success", text: t.attachmentUploaded };
+	} catch (error) {
+		saveMessage = {
+			kind: "error",
+			text:
+				error instanceof TypeError
+					? t.attachmentUploadFailed
+					: error instanceof Error
+						? error.message
+						: t.attachmentUploadFailed,
+		};
+	} finally {
+		attachmentBusy = false;
+		imageTargetRange = null;
+		imageAnchorBlock = null;
+	}
+}
+
+function pickAttachment(): void {
+	if (attachmentBusy || !editorEl) return;
+	imageTargetRange = null;
+	imageAnchorBlock = null;
+	const selection = window.getSelection();
+	if (selection && selection.rangeCount > 0) {
+		const range = selection.getRangeAt(0);
+		if (editorEl.contains(range.commonAncestorContainer)) {
+			imageTargetRange = range.cloneRange();
+			imageAnchorBlock = closestTopLevelBlock(range.startContainer);
+		}
+	}
+	attachmentInputEl?.click();
+}
+
+async function handleAttachmentInput(event: Event): Promise<void> {
+	const input = event.currentTarget as HTMLInputElement;
+	const files = Array.from(input.files ?? []);
+	input.value = "";
+	if (files.length) await uploadAttachments(files);
 }
 
 async function removeSelectedImage(): Promise<void> {
@@ -1239,6 +1409,7 @@ function handleEditorDragOver(event: DragEvent): void {
 	if (draggingBlockIndex < 0 && event.dataTransfer?.types.includes("Files")) {
 		event.preventDefault();
 		event.dataTransfer.dropEffect = "copy";
+		fileDragActive = true;
 		return;
 	}
 	if (draggingBlockIndex < 0 || !editorEl) return;
@@ -1262,6 +1433,14 @@ function handleEditorDragOver(event: DragEvent): void {
 	);
 }
 
+function handleEditorDragLeave(event: DragEvent): void {
+	if (draggingBlockIndex >= 0) return;
+	const pane = event.currentTarget as HTMLElement | null;
+	const related = event.relatedTarget as Node | null;
+	if (pane && related && pane.contains(related)) return;
+	fileDragActive = false;
+}
+
 function resetBlockDrag(): void {
 	draggingBlockIndex = -1;
 	dropTargetIndex = -1;
@@ -1269,17 +1448,18 @@ function resetBlockDrag(): void {
 	dropIndicatorTop = 0;
 }
 
-function handleEditorDrop(event: DragEvent): void {
+async function handleEditorDrop(event: DragEvent): Promise<void> {
+	fileDragActive = false;
 	if (draggingBlockIndex < 0) {
-		const droppedFiles = Array.from(event.dataTransfer?.files ?? []).filter(
-			(file) => file.type.startsWith("image/") || /\.(jpe?g|png|webp|gif)$/i.test(file.name),
-		);
-		if (droppedFiles.length) {
-			event.preventDefault();
-			imageTargetRange = null;
-			imageAnchorBlock = closestTopLevelBlock(event.target as Node | null);
-			void uploadImages(droppedFiles);
-		}
+		const droppedFiles = Array.from(event.dataTransfer?.files ?? []);
+		if (!droppedFiles.length) return;
+		event.preventDefault();
+		imageTargetRange = null;
+		imageAnchorBlock = closestTopLevelBlock(event.target as Node | null);
+		const imageFiles = droppedFiles.filter(isImageFile);
+		const attachmentFiles = droppedFiles.filter((file) => !isImageFile(file));
+		if (imageFiles.length) await uploadImages(imageFiles);
+		if (attachmentFiles.length) await uploadAttachments(attachmentFiles);
 		return;
 	}
 	if (draggingBlockIndex < 0) return;
@@ -1716,13 +1896,15 @@ function handleEditorInput(): void {
 	if (saveFailed) saveFailed = false;
 }
 
-function handlePaste(event: ClipboardEvent): void {
+async function handlePaste(event: ClipboardEvent): Promise<void> {
 	event.preventDefault();
-	const imageFiles = Array.from(event.clipboardData?.items ?? [])
-		.filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+	const clipboardFiles = Array.from(event.clipboardData?.items ?? [])
+		.filter((item) => item.kind === "file")
 		.map((item) => item.getAsFile())
 		.filter((file): file is File => Boolean(file));
-	if (imageFiles.length) {
+	const imageFiles = clipboardFiles.filter(isImageFile);
+	const attachmentFiles = clipboardFiles.filter((file) => !isImageFile(file));
+	if (imageFiles.length || attachmentFiles.length) {
 		imageTargetRange = null;
 		imageAnchorBlock = null;
 		const selection = window.getSelection();
@@ -1733,7 +1915,8 @@ function handlePaste(event: ClipboardEvent): void {
 				imageAnchorBlock = closestTopLevelBlock(range.startContainer);
 			}
 		}
-		void uploadImages(imageFiles);
+		if (imageFiles.length) await uploadImages(imageFiles);
+		if (attachmentFiles.length) await uploadAttachments(attachmentFiles);
 		return;
 	}
 	const text = event.clipboardData?.getData("text/plain") ?? "";
@@ -1980,8 +2163,11 @@ function updateImageFabVisibility(): void {
 	}
 	const paneRect = paneEl.getBoundingClientRect();
 	const btnRect = headerImageBtnEl.getBoundingClientRect();
+	const siteHeader = document.querySelector<HTMLElement>(".site-header");
+	const siteHeaderBottom = siteHeader ? Math.max(0, siteHeader.getBoundingClientRect().bottom) : 0;
 	const paneVisible = paneRect.top < window.innerHeight - 80 && paneRect.bottom > 120;
-	const btnVisible = btnRect.bottom > 8 && btnRect.top < window.innerHeight - 8;
+	const btnVisible =
+		btnRect.bottom > siteHeaderBottom + 8 && btnRect.top < window.innerHeight - 8;
 	showImageFab = paneVisible && !btnVisible;
 }
 
@@ -2208,6 +2394,9 @@ onMount(() => {
 			onmousemove={handlePaneMouseMove}
 			onmouseleave={handlePaneMouseLeave}
 			onmousedown={handlePaneMouseDown}
+			ondragover={handleEditorDragOver}
+			ondragleave={handleEditorDragLeave}
+			ondrop={handleEditorDrop}
 		>
 			<div class="pane-header">
 				<span class="pane-label"><span class="pane-letter">{t.paneLetter}</span> {t.paneTitle}</span>
@@ -2229,6 +2418,19 @@ onMount(() => {
 						</svg>
 						<span>{imageBusy ? t.imageUploading : t.imageAdd}</span>
 					</button>
+					<button
+						type="button"
+						class="image-upload-btn attachment-upload-btn"
+						title={t.attachmentAddTitle}
+						aria-label={t.attachmentAddTitle}
+						disabled={attachmentBusy}
+						onclick={pickAttachment}
+					>
+						<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+							<path d="M10 3v9m0 0 3.2-3.2M10 12 6.8 8.8M4.5 15.5h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+						</svg>
+						<span>{attachmentBusy ? t.attachmentUploading : t.attachmentAdd}</span>
+					</button>
 				</div>
 				<input
 					bind:this={fileInputEl}
@@ -2239,6 +2441,15 @@ onMount(() => {
 					tabindex="-1"
 					aria-hidden="true"
 					onchange={handleImageInput}
+				/>
+				<input
+					bind:this={attachmentInputEl}
+					class="image-file-input"
+					type="file"
+					multiple
+					tabindex="-1"
+					aria-hidden="true"
+					onchange={handleAttachmentInput}
 				/>
 			</div>
 			<div class="diary-head-fields">
@@ -2351,9 +2562,14 @@ onMount(() => {
 				onkeydown={handleEditorKeydown}
 				onclick={handleEditorClick}
 				onfocus={handleEditorFocus}
-				ondragover={handleEditorDragOver}
-				ondrop={handleEditorDrop}
 			></div>
+			{#if fileDragActive}
+				<div class="attachment-dropzone" aria-hidden="true">
+					<span class="attachment-dropzone__icon">↓</span>
+					<strong>{t.attachmentDropTitle}</strong>
+					<span>{t.attachmentDropHint}</span>
+				</div>
+			{/if}
 			{#if draggingBlockIndex >= 0 && dropTargetIndex >= 0 && dropPosition}
 				<div
 					class="block-drop-indicator"
@@ -2811,6 +3027,19 @@ onMount(() => {
 	{/if}
 
 	{#if showImageFab}
+		<button
+			type="button"
+			class="image-upload-btn image-fab attachment-fab"
+			title={t.attachmentAddTitle}
+			aria-label={t.attachmentAddTitle}
+			disabled={attachmentBusy}
+			onclick={pickAttachment}
+		>
+			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M12 3v11m0 0 4-4m-4 4-4-4M5 19h14"></path>
+			</svg>
+			<span>{attachmentBusy ? t.attachmentUploading : t.attachmentAdd}</span>
+		</button>
 		<button
 			type="button"
 			class="image-upload-btn image-fab"

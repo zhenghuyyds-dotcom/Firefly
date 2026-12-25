@@ -4,6 +4,7 @@ import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { deleteEntry, isValidPublicId, updateEntry } from "@/lib/entries";
 import { AppError, assertSameOrigin, errorResponse, jsonResponse, readJsonBody } from "@/lib/http";
 import { cleanupRemovedMedia } from "@/lib/media";
+import { cleanupRemovedAttachments } from "@/lib/attachments";
 
 function requireId(raw: string | undefined): string {
 	if (!raw || !isValidPublicId(raw)) throw new AppError(404, "没有找到这篇日记。");
@@ -27,6 +28,11 @@ export const PUT: APIRoute = async ({ request, url, params }) => {
 			await cleanupRemovedMedia(DB, user.id, previous.content, entry.content).catch((error) => {
 				console.error("Media cleanup failed:", error);
 			});
+			await cleanupRemovedAttachments(DB, user.id, previous.content, entry.content).catch(
+				(error) => {
+					console.error("Attachment cleanup failed:", error);
+				},
+			);
 		}
 		return jsonResponse({ ok: true, entry });
 	} catch (error) {
@@ -50,6 +56,9 @@ export const DELETE: APIRoute = async ({ request, url, params }) => {
 		if (previous) {
 			await cleanupRemovedMedia(DB, user.id, previous.content, "").catch((error) => {
 				console.error("Media cleanup failed:", error);
+			});
+			await cleanupRemovedAttachments(DB, user.id, previous.content, "").catch((error) => {
+				console.error("Attachment cleanup failed:", error);
 			});
 		}
 		return jsonResponse({ ok: true });

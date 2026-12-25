@@ -140,9 +140,16 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 		"template",
 	],
 	allowedAttributes: {
-		a: ["href", "title", "target", "rel"],
+		a: ["href", "title", "target", "rel", "download", "class"],
 		img: ["src", "alt", "title", "loading", "decoding", "data-media-id"],
-		figure: ["class", "data-media-id", "data-align", "data-width", "style"],
+		figure: [
+			"class",
+			"data-media-id",
+			"data-align",
+			"data-width",
+			"data-attachment-id",
+			"style",
+		],
 		code: ["class"],
 		span: ["class", "style", "data-ff"],
 		mark: ["class", "style"],
@@ -196,6 +203,13 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 			attribs: { ...attribs, loading: "lazy", decoding: "async" },
 		}),
 		figure: (tagName, attribs) => {
+			const attachmentId = attribs["data-attachment-id"] ?? "";
+			if (/^[a-f0-9]{24}$/.test(attachmentId)) {
+				return {
+					tagName,
+					attribs: { class: "diary-attachment", "data-attachment-id": attachmentId },
+				};
+			}
 			const id = attribs["data-media-id"] ?? "";
 			if (!/^[a-f0-9]{24}$/.test(id)) return { tagName, attribs: {} };
 			const next: Record<string, string> = { class: "diary-figure", "data-media-id": id };
