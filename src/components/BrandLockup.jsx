@@ -6,11 +6,13 @@ import "./BrandLockup.css";
 const REDUCE_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 /**
- * Header wordmark: the four characters 快乐日记 rendered as one ElectricLogo
- * shape on an ink badge. The plain wordmark underneath is the server-rendered,
- * reduced-motion and no-WebGL fallback.
+ * Header wordmark rendered as one ElectricLogo shape on an ink badge: 快乐日记
+ * for the Chinese site, Happy Diary for the English site. The plain wordmark
+ * underneath is the server-rendered, reduced-motion and no-WebGL fallback.
  */
-export default function BrandLockup() {
+export default function BrandLockup({ locale = "zh" }) {
+	const isEnglish = locale === "en";
+	const wordmarkSrc = isEnglish ? "/logo-en.svg" : "/logo.svg";
 	const [motionAllowed, setMotionAllowed] = useState(false);
 	const [painted, setPainted] = useState(false);
 	const paintedRef = useRef(false);
@@ -47,16 +49,20 @@ export default function BrandLockup() {
 
 	return (
 		<span
-			className={`electric-lockup electric-lockup--header${painted ? " is-painted" : ""}`}
+			className={`electric-lockup electric-lockup--header${isEnglish ? " electric-lockup--en" : ""}${painted ? " is-painted" : ""}`}
 		>
-			<span className="electric-lockup__static" aria-hidden="true">
-				快乐日记
+			<span
+				className={`electric-lockup__static${isEnglish ? " electric-lockup__static--en" : ""}`}
+				aria-hidden="true"
+			>
+				{isEnglish ? null : "快乐日记"}
 			</span>
 			{motionAllowed ? (
 				<span className="electric-lockup__stage" aria-hidden="true">
 					<ElectricLogo
+						key={wordmarkSrc}
 						className="electric-lockup__canvas"
-						src="/logo.svg"
+						src={wordmarkSrc}
 						color="#ecc7ff"
 						glowColor="#c4ea08"
 						scale={0.2}

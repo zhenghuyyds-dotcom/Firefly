@@ -1,4 +1,4 @@
-/* Four-character 快乐日记 wordmark rendered by ElectricLogo on an ink badge. */
+/* Chinese and English header wordmarks rendered by ElectricLogo on an ink badge. */
 
 .electric-lockup {
 	position: relative;
@@ -70,6 +70,26 @@
 	opacity: 0;
 }
 
+/* English fallback mirrors the traced Happy Diary SVG without relying on local fonts. */
+.electric-lockup__static--en {
+	width: 150px;
+	height: 29px;
+	padding-left: 0;
+	letter-spacing: 0;
+	background-color: var(--acid);
+	-webkit-mask: url("/logo-en.svg") center / contain no-repeat;
+	mask: url("/logo-en.svg") center / contain no-repeat;
+}
+
+/*
+ * Impact's narrower proportions need a slightly wider stage to fill the badge
+ * while keeping the same optical height as the Chinese wordmark.
+ */
+.electric-lockup--en .electric-lockup__stage {
+	width: 780px;
+	height: 180px;
+}
+
 @media (max-width: 480px) {
 	.electric-lockup--header {
 		width: 136px;
@@ -86,6 +106,16 @@
 	.electric-lockup__stage {
 		width: 600px;
 		height: 132px;
+	}
+
+	.electric-lockup__static--en {
+		width: 122px;
+		height: 24px;
+	}
+
+	.electric-lockup--en .electric-lockup__stage {
+		width: 660px;
+		height: 148px;
 	}
 }
 

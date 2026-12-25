@@ -154,6 +154,9 @@ let paperMenuOpen = $state(false);
 let folderMenuOpen = $state(false);
 let folderTriggerEl = $state<HTMLButtonElement | null>(null);
 let folderMenuEl = $state<HTMLDivElement | null>(null);
+let weatherMenuOpen = $state(false);
+let weatherActiveIndex = $state(-1);
+let weatherInputEl = $state<HTMLInputElement | null>(null);
 let pinnedColor = $state(
 	untrack(() => normalizeHexColor(defaultPaperColor) ?? DEFAULT_PAPER_COLOR),
 );
@@ -813,6 +816,9 @@ function handleDocumentPointerDown(event: PointerEvent): void {
 	if (folderMenuOpen && !target?.closest(".folder-picker")) {
 		folderMenuOpen = false;
 	}
+	if (weatherMenuOpen && !target?.closest(".weather-picker")) {
+		closeWeatherMenu();
+	}
 	if (paperMenuOpen && !target?.closest(".paper-picker")) {
 		paperMenuOpen = false;
 	}
@@ -835,6 +841,7 @@ async function openFolderMenu(focus: "selected" | "first" | "last" = "selected")
 	folderMenuOpen = true;
 	paperMenuOpen = false;
 	blockMenuOpen = false;
+	closeWeatherMenu();
 	await tick();
 	const items = folderMenuItems();
 	if (!items.length) return;
@@ -900,6 +907,7 @@ function togglePaperMenu(): void {
 	if (paperMenuOpen) {
 		folderMenuOpen = false;
 		blockMenuOpen = false;
+		closeWeatherMenu();
 	}
 }
 
@@ -909,8 +917,109 @@ function toggleBlockMenu(): void {
 	if (blockMenuOpen) {
 		folderMenuOpen = false;
 		paperMenuOpen = false;
+		closeWeatherMenu();
 		updateBlockRailForIndex(blockIndex);
 	}
+}
+
+function closeWeatherMenu(returnFocus = false): void {
+	if (!weatherMenuOpen) return;
+	weatherMenuOpen = false;
+	weatherActiveIndex = -1;
+	if (returnFocus) weatherInputEl?.focus({ preventScroll: true });
+}
+
+function openWeatherMenu(focus: "none" | "selected" | "first" | "last" = "none"): void {
+	const options = t.weatherSuggestions;
+	weatherMenuOpen = true;
+	paperMenuOpen = false;
+	folderMenuOpen = false;
+	blockMenuOpen = false;
+	let index = options.findIndex((option) => option === weather);
+	if (focus === "none") index = -1;
+	else if (focus === "last") index = options.length - 1;
+	else if (index < 0 || focus === "first") index = 0;
+	weatherActiveIndex = index;
+}
+
+function toggleWeatherMenu(): void {
+	if (weatherMenuOpen) {
+		closeWeatherMenu();
+		return;
+	}
+	openWeatherMenu("selected");
+	weatherInputEl?.focus({ preventScroll: true });
+}
+
+function selectWeather(option: string): void {
+	weather = option;
+	closeWeatherMenu(true);
+}
+
+function handleWeatherInputClick(): void {
+	if (!weatherMenuOpen) openWeatherMenu("none");
+}
+
+function handleWeatherInput(): void {
+	if (!weatherMenuOpen) {
+		openWeatherMenu("none");
+		return;
+	}
+	weatherActiveIndex = -1;
+}
+
+function moveWeatherActive(delta: number): void {
+	const options = t.weatherSuggestions;
+	if (!options.length) return;
+	weatherActiveIndex =
+		weatherActiveIndex < 0
+			? delta > 0
+				? 0
+				: options.length - 1
+			: (weatherActiveIndex + delta + options.length) % options.length;
+}
+
+function handleWeatherInputKeydown(event: KeyboardEvent): void {
+	if (event.isComposing) return;
+	if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+		event.preventDefault();
+		if (!weatherMenuOpen) openWeatherMenu(event.key === "ArrowDown" ? "selected" : "last");
+		else moveWeatherActive(event.key === "ArrowDown" ? 1 : -1);
+	} else if (event.key === "Home" && weatherMenuOpen) {
+		event.preventDefault();
+		weatherActiveIndex = 0;
+	} else if (event.key === "End" && weatherMenuOpen) {
+		event.preventDefault();
+		weatherActiveIndex = t.weatherSuggestions.length - 1;
+	} else if (event.key === "Enter" && weatherMenuOpen) {
+		if (weatherActiveIndex >= 0) {
+			event.preventDefault();
+			const option = t.weatherSuggestions[weatherActiveIndex];
+			if (option) selectWeather(option);
+		} else {
+			closeWeatherMenu();
+		}
+	} else if (event.key === "Escape" && weatherMenuOpen) {
+		event.preventDefault();
+		event.stopPropagation();
+		closeWeatherMenu(true);
+	} else if (event.key === "Tab") {
+		closeWeatherMenu();
+	}
+}
+
+function handleWeatherTriggerKeydown(event: KeyboardEvent): void {
+	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+	event.preventDefault();
+	openWeatherMenu(event.key === "ArrowDown" ? "selected" : "last");
+	weatherInputEl?.focus({ preventScroll: true });
+}
+
+function handleWeatherFocusOut(event: FocusEvent): void {
+	const wrapper = event.currentTarget;
+	const next = event.relatedTarget;
+	if (wrapper instanceof Node && next instanceof Node && wrapper.contains(next)) return;
+	closeWeatherMenu();
 }
 
 function moveActiveBlock(delta: number): void {
@@ -1656,6 +1765,9 @@ function handleKeydown(event: KeyboardEvent): void {
 	if (event.key === "Escape" && paperMenuOpen) {
 		paperMenuOpen = false;
 	}
+	if (event.key === "Escape" && weatherMenuOpen) {
+		closeWeatherMenu();
+	}
 	if (event.key === "Escape" && folderMenuOpen) {
 		closeFolderMenu(true);
 	}
@@ -1980,25 +2092,75 @@ onMount(() => {
 							bind:value={entryDate}
 						/>
 					</label>
-					<label class="diary-meta-field diary-meta-field--weather" for="diary-weather-input">
-						<span class="diary-meta-field__label">{t.weatherLabel}</span>
-						<input
-							id="diary-weather-input"
-							type="text"
-							name="diary-weather"
-							list="diary-weather-options"
-							maxlength="40"
-							autocomplete="off"
-							placeholder={t.weatherPlaceholder}
-							aria-label={t.weatherAria}
-							bind:value={weather}
-						/>
-					</label>
-					<datalist id="diary-weather-options">
-						{#each t.weatherSuggestions as option (option)}
-							<option value={option}></option>
-						{/each}
-					</datalist>
+					<div class="diary-meta-field diary-meta-field--weather">
+						<label class="diary-meta-field__label" for="diary-weather-input">{t.weatherLabel}</label>
+						<div class="weather-picker" onfocusout={handleWeatherFocusOut}>
+							<input
+								id="diary-weather-input"
+								type="text"
+								name="diary-weather"
+								maxlength="40"
+								autocomplete="off"
+								placeholder={t.weatherPlaceholder}
+								aria-label={t.weatherAria}
+								role="combobox"
+								aria-autocomplete="list"
+								aria-haspopup="listbox"
+								aria-expanded={weatherMenuOpen}
+								aria-controls={weatherMenuOpen ? "diary-weather-menu" : undefined}
+								aria-activedescendant={weatherMenuOpen && weatherActiveIndex >= 0
+									? `diary-weather-option-${weatherActiveIndex}`
+									: undefined}
+								bind:this={weatherInputEl}
+								bind:value={weather}
+								onclick={handleWeatherInputClick}
+								oninput={handleWeatherInput}
+								onkeydown={handleWeatherInputKeydown}
+							/>
+							<button
+								type="button"
+								class="weather-toggle"
+								aria-label={t.weatherToggleAria}
+								aria-haspopup="listbox"
+								aria-expanded={weatherMenuOpen}
+								aria-controls={weatherMenuOpen ? "diary-weather-menu" : undefined}
+								onclick={toggleWeatherMenu}
+								onkeydown={handleWeatherTriggerKeydown}
+							>
+								<svg class="weather-toggle__caret" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+									<path d="M2.5 4.25 6 7.75l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+								</svg>
+							</button>
+							{#if weatherMenuOpen}
+								<div
+									id="diary-weather-menu"
+									class="weather-menu"
+									role="listbox"
+									aria-label={t.weatherMenuLabel}
+								>
+									{#each t.weatherSuggestions as option, index (option)}
+										<button
+											id={`diary-weather-option-${index}`}
+											type="button"
+											class="weather-menu__option"
+											class:weather-menu__option--active={index === weatherActiveIndex}
+											class:weather-menu__option--selected={weather === option}
+											role="option"
+											aria-selected={weather === option}
+											tabindex="-1"
+											onmouseenter={() => {
+												weatherActiveIndex = index;
+											}}
+											onclick={() => selectWeather(option)}
+										>
+											<span class="weather-menu__label">{option}</span>
+											<span class="weather-menu__check" aria-hidden="true">{weather === option ? "✓" : ""}</span>
+										</button>
+									{/each}
+								</div>
+							{/if}
+						</div>
+					</div>
 				</div>
 			</div>
 			<div
