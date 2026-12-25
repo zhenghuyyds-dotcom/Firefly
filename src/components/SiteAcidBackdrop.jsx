@@ -4,13 +4,11 @@ import AcidSquares from "./AcidSquares";
 /**
  * Site-wide AcidSquares field mounted once in BaseLayout.
  *
- * It lives in a fixed, pointer-transparent layer behind every page. On the
- * homepage the dark "about" strip paints its own opaque canvas over this one;
- * we pause the global field while that strip covers the viewport so only one
- * WebGL scene is animating at a time.
+ * It lives in a fixed, pointer-transparent layer behind every page, including
+ * the homepage's about strip, so every section shares the same tile scale and
+ * palette. The paper surfaces above it keep text readable in both themes.
  */
 export default function SiteAcidBackdrop() {
-	const [paused, setPaused] = useState(false);
 	const [lightTheme, setLightTheme] = useState(() =>
 		typeof document === "undefined"
 			? true
@@ -29,33 +27,9 @@ export default function SiteAcidBackdrop() {
 		return () => themeObserver.disconnect();
 	}, []);
 
-	useEffect(() => {
-		const strip = document.querySelector(".about-strip");
-		if (!strip || typeof IntersectionObserver === "undefined") return;
-
-		const observer = new IntersectionObserver(
-			(entries) => {
-				const entry = entries[entries.length - 1];
-				if (!entry) return;
-				const rect = entry.boundingClientRect;
-				const viewport = entry.rootBounds?.height ?? window.innerHeight;
-				const coversViewport =
-					entry.isIntersecting &&
-					rect.top <= 48 &&
-					rect.bottom >= viewport - 48;
-				setPaused(coversViewport);
-			},
-			{ threshold: [0, 0.25, 0.5, 0.75, 1] },
-		);
-
-		observer.observe(strip);
-		return () => observer.disconnect();
-	}, []);
-
 	return (
 		<div className="site-acid" aria-hidden="true" data-site-acid>
 			<AcidSquares
-				paused={paused}
 				lightMode={lightTheme}
 				color="#c4ea08"
 				accentColor="#c4ea08"

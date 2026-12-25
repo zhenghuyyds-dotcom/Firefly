@@ -1,12 +1,11 @@
 ---
 import DiaryCard from "@/components/DiaryCard.astro";
-import AcidSquaresBackdrop from "@/components/AcidSquaresBackdrop";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getSessionUser, isSetupRequired } from "@/lib/auth";
 import { listUserEntries } from "@/lib/entries";
 import { ensureSchema, getRuntimeEnv } from "@/lib/db";
 import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
-import "@/styles/acid-squares-section.css";
+import "@/styles/about-strip.css";
 
 const { DB } = getRuntimeEnv();
 await ensureSchema(DB);
@@ -186,7 +185,6 @@ const writeLabel = user
 		</section>
 
 		<section class="about-strip" id="about" aria-labelledby="about-strip-title">
-			<AcidSquaresBackdrop client:load />
 			<div class="about-strip__inner">
 				<div>
 					<span class="eyebrow"><span class="eyebrow__dot"></span> {t.home.aboutEyebrow}</span>

@@ -7,11 +7,11 @@
 - Project: https://reactbits.dev/
 - Runtime dependencies: none beyond the existing React setup (uses WebGL2 directly)
 
-Local usage: the site mounts it through `SiteAcidBackdrop.jsx` as a single
-fixed decorative field behind every page, and through `AcidSquaresBackdrop.jsx`
-inside the homepage's dark "about" strip. Both layers are `aria-hidden` and
-pointer-transparent; the component's own reduced-motion, visibility and WebGL
-fallbacks remain intact.
+Local usage: the site mounts it once through `SiteAcidBackdrop.jsx` as a single
+fixed decorative field behind every page. The homepage's about strip lets that
+same field show through and uses theme-aware paper cards for readability. The
+layer is `aria-hidden` and pointer-transparent; the component's own
+reduced-motion, visibility and WebGL fallbacks remain intact.
 
 ## License
 
