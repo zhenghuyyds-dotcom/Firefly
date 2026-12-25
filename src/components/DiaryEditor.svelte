@@ -31,6 +31,9 @@ type EditorFolder = { id: number; name: string };
 type PaletteKind = "none" | "ink" | "highlight" | "font";
 type BlockTag = "H1" | "H2" | "H3" | "P";
 type DropPosition = "before" | "after";
+type OutlineItem = { id: string; level: number; text: string };
+const OUTLINE_HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6";
+const OUTLINE_WIDE_QUERY = "(min-width: 1320px)";
 const SAFE_FONT_FAMILY_RE = /^[A-Za-z0-9\s,'"-]+$/;
 const AUTO_SAVE_DELAY_MS = 1000;
 const AUTO_SAVE_RETRY_MS = 6000;
@@ -196,6 +199,12 @@ let draggingBlockIndex = $state(-1);
 let dropTargetIndex = $state(-1);
 let dropPosition = $state<DropPosition | null>(null);
 let dropIndicatorTop = $state(0);
+let outlineItems = $state<OutlineItem[]>([]);
+let outlineActiveIndex = $state(-1);
+let outlineOpen = $state(false);
+let outlineWide = $state(false);
+let outlineEl = $state<HTMLElement | null>(null);
+let outlineFabEl = $state<HTMLButtonElement | null>(null);
 let formatState = $state({
 	bold: false,
 	italic: false,
@@ -207,6 +216,8 @@ let formatState = $state({
 
 let savedRange: Range | null = null;
 let updateFrame: number | null = null;
+let outlineFrame: number | null = null;
+let outlineScrollLockUntil = 0;
 let saveInFlight: Promise<void> | null = null;
 let autoSaveTimer: number | null = null;
 let imageAnchorBlock: HTMLElement | null = null;
@@ -391,6 +402,7 @@ function refreshFromEditor(): void {
 		blockMenuOpen = false;
 	}
 	if (blockRailVisible && blockIndex >= 0) updateBlockRailForIndex(blockIndex);
+	refreshOutline();
 }
 
 function resetSelectedImage(): void {
@@ -783,6 +795,138 @@ function hideBlockRailIfIdle(): void {
 	}
 }
 
+function outlineHeadings(): HTMLElement[] {
+	if (!editorEl) return [];
+	return Array.from(editorEl.querySelectorAll<HTMLElement>(OUTLINE_HEADING_SELECTOR));
+}
+
+function refreshOutline(): void {
+	const items = outlineHeadings().map((heading, index) => {
+		const rawLevel = Number.parseInt(heading.tagName.slice(1), 10);
+		const level = Number.isFinite(rawLevel) ? Math.min(Math.max(rawLevel, 1), 4) : 1;
+		const text =
+			(heading.textContent || "")
+				.replace(/[\u200B-\u200D\uFEFF]/g, "")
+				.replace(/\s+/g, " ")
+				.trim() || t.outlineUntitled;
+		return { id: `editor-outline-${index}`, level, text };
+	});
+	const unchanged =
+		items.length === outlineItems.length &&
+		items.every(
+			(item, index) =>
+				item.text === outlineItems[index].text && item.level === outlineItems[index].level,
+		);
+	if (!unchanged) outlineItems = items;
+	if (!items.length) outlineActiveIndex = -1;
+	else if (outlineActiveIndex < 0 || outlineActiveIndex >= items.length) outlineActiveIndex = 0;
+}
+
+function updateOutlineActiveFromSelection(): void {
+	if (!editorEl || !outlineItems.length) return;
+	const selection = window.getSelection();
+	if (!selection || selection.rangeCount === 0) return;
+	const container = selection.getRangeAt(0).startContainer;
+	const element = container.nodeType === Node.ELEMENT_NODE ? (container as Element) : container.parentElement;
+	const heading = element?.closest<HTMLElement>(OUTLINE_HEADING_SELECTOR);
+	if (!heading || !editorEl.contains(heading)) return;
+	const index = outlineHeadings().indexOf(heading);
+	if (index >= 0) {
+		outlineActiveIndex = index;
+		scrollOutlineActiveIntoView();
+	}
+}
+
+function scrollOutlineActiveIntoView(): void {
+	if (!outlineEl || !outlineOpen) return;
+	const nav = outlineEl.querySelector<HTMLElement>(".editor-outline__nav");
+	const active = outlineEl.querySelector<HTMLElement>(".editor-outline__link--active");
+	if (!nav || !active) return;
+	const navRect = nav.getBoundingClientRect();
+	const itemRect = active.getBoundingClientRect();
+	if (itemRect.top < navRect.top + 4) nav.scrollTop -= navRect.top + 4 - itemRect.top;
+	else if (itemRect.bottom > navRect.bottom - 4) nav.scrollTop += itemRect.bottom - (navRect.bottom - 4);
+}
+
+function scheduleOutlineScrollUpdate(): void {
+	if (outlineFrame !== null) return;
+	outlineFrame = requestAnimationFrame(() => {
+		outlineFrame = null;
+		updateOutlineActiveFromScroll();
+	});
+}
+
+function updateOutlineActiveFromScroll(): void {
+	if (!outlineItems.length) {
+		outlineActiveIndex = -1;
+		return;
+	}
+	if (performance.now() < outlineScrollLockUntil) return;
+	const headings = outlineHeadings();
+	if (!headings.length) return;
+	const header = document.querySelector<HTMLElement>(".site-header");
+	const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+	const threshold =
+		headerBottom + Math.min(160, Math.max(48, window.innerHeight * 0.2));
+	let active = 0;
+	for (let index = 0; index < headings.length; index++) {
+		if (headings[index].getBoundingClientRect().top <= threshold) active = index;
+		else break;
+	}
+	const root = document.documentElement;
+	if (window.innerHeight + window.scrollY >= root.scrollHeight - 2) {
+		const lastRect = headings[headings.length - 1].getBoundingClientRect();
+		if (lastRect.top <= window.innerHeight - 40) active = headings.length - 1;
+	}
+	outlineActiveIndex = active;
+	scrollOutlineActiveIntoView();
+}
+
+function toggleOutline(): void {
+	outlineOpen = !outlineOpen;
+	if (outlineOpen) {
+		refreshOutline();
+		scheduleOutlineScrollUpdate();
+		void tick().then(() => {
+			const focusTarget =
+				outlineEl?.querySelector<HTMLElement>(".editor-outline__close") ||
+				outlineEl?.querySelector<HTMLElement>(".editor-outline__link");
+			focusTarget?.focus({ preventScroll: true });
+		});
+	} else {
+		void tick().then(() => outlineFabEl?.focus({ preventScroll: true }));
+	}
+}
+
+function closeOutline(returnFocus = true): void {
+	if (!outlineOpen) return;
+	outlineOpen = false;
+	if (returnFocus) {
+		void tick().then(() => outlineFabEl?.focus({ preventScroll: true }));
+	}
+}
+
+async function goToOutline(index: number): Promise<void> {
+	const headings = outlineHeadings();
+	const heading = headings[index];
+	if (!heading) return;
+	outlineActiveIndex = index;
+	scrollOutlineActiveIntoView();
+	const wasNarrow = !outlineWide;
+	if (wasNarrow) outlineOpen = false;
+	const header = document.querySelector<HTMLElement>(".site-header");
+	const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+	const offset = headerBottom + Math.min(48, Math.max(24, window.innerHeight * 0.04));
+	const top = heading.getBoundingClientRect().top + window.scrollY - offset;
+	const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	outlineScrollLockUntil = performance.now() + (reduced ? 0 : 700);
+	window.scrollTo({ top: Math.max(0, top), behavior: reduced ? "auto" : "smooth" });
+	if (wasNarrow) {
+		await tick();
+		outlineFabEl?.focus({ preventScroll: true });
+	}
+}
+
 function handlePaneMouseMove(event: MouseEvent): void {
 	if (draggingBlockIndex >= 0) return;
 	const target = event.target instanceof Element ? event.target : null;
@@ -824,6 +968,9 @@ function handleDocumentPointerDown(event: PointerEvent): void {
 	}
 	if (blockMenuOpen && !target?.closest(".block-rail, .block-rail__menu")) {
 		blockMenuOpen = false;
+	}
+	if (outlineOpen && !outlineWide && !target?.closest(".editor-outline, .outline-fab")) {
+		outlineOpen = false;
 	}
 	if (!target?.closest(".editor-pane--write") && draggingBlockIndex < 0) {
 		blockRailVisible = false;
@@ -1277,6 +1424,7 @@ function handleSelectionChange(): void {
 		if (toolbarVisible) activePalette = "none";
 		scheduleToolbarUpdate();
 		updateBlockRailFromSelection();
+		updateOutlineActiveFromSelection();
 	} else if (toolbarVisible) toolbarVisible = false;
 }
 
@@ -1293,6 +1441,7 @@ function restoreSelection(): boolean {
 
 function afterFormat(): void {
 	refreshFromEditor();
+	updateOutlineActiveFromSelection();
 	updateBlockRailFromSelection();
 	if (saveMessage?.kind === "error") saveMessage = null;
 	window.setTimeout(() => {
@@ -1561,6 +1710,7 @@ function togglePalette(kind: Exclude<PaletteKind, "none">): void {
 
 function handleEditorInput(): void {
 	refreshFromEditor();
+	updateOutlineActiveFromSelection();
 	updateBlockRailFromSelection();
 	if (saveMessage?.kind === "error") saveMessage = null;
 	if (saveFailed) saveFailed = false;
@@ -1780,6 +1930,13 @@ function handleKeydown(event: KeyboardEvent): void {
 	if (event.key === "Escape" && selectedImageId) {
 		resetSelectedImage();
 	}
+	if (
+		event.key === "Escape" &&
+		outlineOpen &&
+		(!outlineWide || outlineEl?.contains(document.activeElement))
+	) {
+		closeOutline();
+	}
 }
 
 function handleBeforeUnload(event: BeforeUnloadEvent): void {
@@ -1804,6 +1961,12 @@ function handleOnline(): void {
 }
 
 function handleViewportChange(): void {
+	const wideNow = window.matchMedia(OUTLINE_WIDE_QUERY).matches;
+	if (wideNow !== outlineWide) {
+		outlineWide = wideNow;
+		outlineOpen = wideNow;
+	}
+	scheduleOutlineScrollUpdate();
 	if (selectedImageId) updateImageSelectionLayout();
 	if (toolbarVisible) scheduleToolbarUpdate();
 	if (blockRailVisible && blockIndex >= 0) updateBlockRailForIndex(blockIndex);
@@ -1843,13 +2006,20 @@ onMount(() => {
 		}
 	}
 	editorReady = true;
+	outlineWide = window.matchMedia(OUTLINE_WIDE_QUERY).matches;
+	outlineOpen = outlineWide;
+	refreshOutline();
+	scheduleOutlineScrollUpdate();
 	document.addEventListener("selectionchange", handleSelectionChange);
 	document.addEventListener("pointerdown", handleDocumentPointerDown);
 	document.addEventListener("visibilitychange", handleVisibilityChange);
 	window.addEventListener("scroll", handleViewportChange, true);
 	window.addEventListener("resize", handleViewportChange);
 	window.addEventListener("online", handleOnline);
-	requestAnimationFrame(updateImageFabVisibility);
+	requestAnimationFrame(() => {
+		updateImageFabVisibility();
+		scheduleOutlineScrollUpdate();
+	});
 	return () => {
 		document.removeEventListener("selectionchange", handleSelectionChange);
 		document.removeEventListener("pointerdown", handleDocumentPointerDown);
@@ -1859,13 +2029,14 @@ onMount(() => {
 		window.removeEventListener("online", handleOnline);
 		clearAutoSaveTimer();
 		if (updateFrame !== null) cancelAnimationFrame(updateFrame);
+		if (outlineFrame !== null) cancelAnimationFrame(outlineFrame);
 	};
 });
 </script>
 
 <svelte:window onkeydown={handleKeydown} onbeforeunload={handleBeforeUnload} />
 
-<div class="editor-shell">
+<div class="editor-shell" class:editor-shell--outline={outlineOpen && outlineWide}>
 	<header class="editor-topbar">
 		<div class="editor-topbar__left">
 			<a class="btn btn--small btn--ghost" href="/studio" onclick={confirmLeave}>
@@ -2026,7 +2197,8 @@ onMount(() => {
 		</div>
 	</section>
 
-	<div class="editor-single">
+	<div class="editor-layout" class:editor-layout--outline={outlineOpen && outlineWide}>
+		<div class="editor-single">
 		<section
 			bind:this={paneEl}
 			class="editor-pane editor-pane--write editor-composer"
@@ -2256,7 +2428,86 @@ onMount(() => {
 				<span>{t.footerRight}</span>
 			</div>
 		</section>
+		</div>
+
+		<aside
+			bind:this={outlineEl}
+			id="editor-outline-panel"
+			class="editor-outline"
+			class:editor-outline--open={outlineOpen}
+			aria-label={t.outlineAria}
+			aria-hidden={!outlineOpen}
+		>
+			<div class="editor-outline__head">
+				<div class="editor-outline__title-wrap">
+					<span class="editor-outline__kicker">{t.outlineKicker}</span>
+					<span class="editor-outline__title">{t.outlineTitle}</span>
+				</div>
+				<span class="editor-outline__count" aria-hidden="true">{outlineItems.length}</span>
+				<button
+					type="button"
+					class="editor-outline__close"
+					title={t.outlineClose}
+					aria-label={t.outlineClose}
+					onclick={() => closeOutline()}
+				>
+					<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+						<path d="M2.5 2.5l7 7M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+					</svg>
+				</button>
+			</div>
+			{#if outlineItems.length}
+				<nav class="editor-outline__nav" aria-label={t.outlineNavAria}>
+					<ol class="editor-outline__list">
+						{#each outlineItems as item, index (item.id)}
+							<li class="editor-outline__item" data-level={item.level}>
+								<button
+									type="button"
+									class="editor-outline__link"
+									class:editor-outline__link--active={index === outlineActiveIndex}
+									title={item.text}
+									aria-current={index === outlineActiveIndex ? "location" : undefined}
+									onclick={() => void goToOutline(index)}
+								>
+									<span class="editor-outline__marker" aria-hidden="true"></span>
+									<span class="editor-outline__label">{item.text}</span>
+								</button>
+							</li>
+						{/each}
+					</ol>
+				</nav>
+			{:else}
+				<div class="editor-outline__empty">
+					<span class="editor-outline__empty-icon" aria-hidden="true">H1 · H2 · H3</span>
+					<p class="editor-outline__empty-title">{t.outlineEmptyTitle}</p>
+					<p class="editor-outline__empty-text">{t.outlineEmptyHint}</p>
+				</div>
+			{/if}
+			<p class="editor-outline__foot">{t.outlineFoot}</p>
+		</aside>
 	</div>
+
+	{#if editorReady}
+		<button
+			bind:this={outlineFabEl}
+			type="button"
+			class="outline-fab"
+			class:outline-fab--visible={!outlineOpen}
+			title={t.outlineOpen}
+			aria-label={t.outlineOpen}
+			aria-expanded={outlineOpen}
+			aria-controls="editor-outline-panel"
+			onclick={toggleOutline}
+		>
+			<svg viewBox="0 0 18 16" width="15" height="14" aria-hidden="true">
+				<path d="M2 3h4M2 8h4M2 13h4M9 3h7M9 8h7M9 13h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+			</svg>
+			<span>{t.outlineTitle}</span>
+			{#if outlineItems.length}
+				<span class="outline-fab__count" aria-hidden="true">{outlineItems.length}</span>
+			{/if}
+		</button>
+	{/if}
 
 	{#if selectedImageId}
 		<div
