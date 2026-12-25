@@ -4,6 +4,7 @@ import "@/styles/beautify.css";
 import "@/styles/electric-brand.css";
 import PixelTrailLayer from "@/components/PixelTrailLayer";
 import BrandMark from "@/components/BrandMark";
+import BrandLockup from "@/components/BrandLockup";
 import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 type HeaderUser = { username: string } | null;
@@ -67,11 +68,7 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 		<header class="site-header">
 			<div class="site-header__inner">
 				<a class="site-brand" href="/" aria-label={t.layout.brandHomeLabel}>
-					<span class="site-brand__stamp" aria-hidden="true"><BrandMark client:load glyph={brandStamp} /></span>
-					<span class="site-brand__name">
-						{siteName}
-						<small>{t.layout.brandTagline}</small>
-					</span>
+					<BrandLockup client:load locale={locale} siteName={siteName} tagline={t.layout.brandTagline} />
 				</a>
 
 				<nav class="site-nav" aria-label={t.layout.navAria}>
