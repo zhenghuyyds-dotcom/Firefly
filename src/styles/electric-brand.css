@@ -1,0 +1,88 @@
+/* Electric brand mark — React Bits ElectricLogo mounted inside the original stamp tiles. */
+
+.site-brand__stamp {
+	display: grid;
+	place-items: center;
+	width: 42px;
+	height: 42px;
+	flex: none;
+	overflow: hidden;
+	isolation: isolate;
+	background:
+		radial-gradient(circle at 50% 42%, #242b12 0%, #111111 72%);
+	color: var(--acid);
+	font-size: 1.55rem;
+	border-radius: 7px;
+	box-shadow:
+		3px 3px 0 rgba(17, 17, 17, 0.28),
+		inset 0 0 0 1px rgba(223, 255, 46, 0.18);
+}
+
+.site-footer__logo .site-footer__stamp {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 40px;
+	height: 40px;
+	overflow: hidden;
+	isolation: isolate;
+	border-radius: 7px;
+}
+
+.electric-brand-mark {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 100%;
+	height: 100%;
+	line-height: 1;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.electric-brand-mark__glyph {
+	display: grid;
+	place-items: center;
+	width: 100%;
+	height: 100%;
+	font: inherit;
+	font-style: italic;
+	font-weight: 900;
+	line-height: 1;
+	color: inherit;
+	transition: opacity 0.18s ease;
+}
+
+.electric-brand-mark.is-painted .electric-brand-mark__glyph {
+	opacity: 0;
+}
+
+.electric-brand-mark .electric-brand-mark__canvas {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	border-radius: inherit;
+}
+
+@media (max-width: 480px) {
+	.site-brand__stamp {
+		width: 36px;
+		height: 36px;
+		font-size: 1.34rem;
+		border-radius: 6px;
+	}
+
+	.site-footer__logo .site-footer__stamp {
+		width: 34px;
+		height: 34px;
+		font-size: 1.28rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.electric-brand-mark__glyph {
+		transition: none;
+	}
+}

@@ -4346,7 +4346,7 @@ kbd {
 	letter-spacing: -0.03em;
 }
 
-.site-footer__logo span {
+.site-footer__logo .site-footer__stamp {
 	display: grid;
 	place-items: center;
 	width: 32px;
@@ -5697,7 +5697,7 @@ html[data-theme="dark"] .site-footer {
 	border-top-color: var(--acid);
 }
 
-html[data-theme="dark"] .site-footer__logo span {
+html[data-theme="dark"] .site-footer__logo .site-footer__stamp {
 	color: #111111;
 }
 

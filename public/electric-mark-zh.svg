@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+	<!-- Transparent silhouette traced by ElectricLogo. Opaque strokes only. -->
+	<g transform="translate(32 32) skewX(-7) translate(-32 -32)" stroke="#ffffff" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round">
+		<rect x="19" y="13" width="26" height="38" rx="3" />
+		<path d="M19 32h26" />
+	</g>
+</svg>
