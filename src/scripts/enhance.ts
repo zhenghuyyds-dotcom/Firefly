@@ -43,7 +43,6 @@ function setupReveal(): void {
 		".empty-state",
 		".about-strip__inner",
 		".about-point",
-		".cta-banner",
 		".about-card",
 		".about-code",
 		".about-actions",

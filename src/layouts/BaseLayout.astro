@@ -2,6 +2,8 @@
 import "@/styles/global.css";
 import "@/styles/beautify.css";
 import "@/styles/electric-brand.css";
+import "@/styles/acid-squares-global.css";
+import SiteAcidBackdrop from "@/components/SiteAcidBackdrop";
 import PixelTrailLayer from "@/components/PixelTrailLayer";
 import BrandMark from "@/components/BrandMark";
 import BrandLockup from "@/components/BrandLockup";
@@ -63,6 +65,7 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 	<body class={bodyClass}>
 		<a class="skip-link" href="#main-content">{t.layout.skip}</a>
 		<div class="scroll-progress" aria-hidden="true"><span data-scroll-progress-bar></span></div>
+		<SiteAcidBackdrop client:load />
 		<PixelTrailLayer client:idle />
 
 		<header class="site-header">

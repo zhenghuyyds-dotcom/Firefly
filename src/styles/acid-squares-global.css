@@ -1,0 +1,85 @@
+/* Site-wide AcidSquares field: one fixed, pointer-transparent WebGL layer
+   behind every page, softened so the original paper surfaces stay readable. */
+
+html {
+	background: var(--paper);
+}
+
+body {
+	background: transparent;
+}
+
+.site-acid {
+	position: fixed;
+	inset: 0;
+	z-index: 0;
+	overflow: hidden;
+	pointer-events: none;
+	opacity: 0.58;
+}
+
+.site-acid::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	pointer-events: none;
+	background:
+		radial-gradient(
+			ellipse 85% 70% at 50% 0%,
+			rgba(255, 253, 245, 0.18) 0%,
+			rgba(255, 253, 245, 0) 70%
+		),
+		linear-gradient(
+			180deg,
+			rgba(255, 253, 245, 0.26) 0%,
+			rgba(255, 253, 245, 0.12) 38%,
+			rgba(255, 253, 245, 0.2) 100%
+		);
+}
+
+html[data-theme="dark"] .site-acid {
+	opacity: 0.58;
+}
+
+html[data-theme="dark"] .site-acid::after {
+	background:
+		radial-gradient(
+			ellipse 85% 70% at 50% 0%,
+			rgba(20, 20, 19, 0.08) 0%,
+			rgba(20, 20, 19, 0) 70%
+		),
+		linear-gradient(
+			180deg,
+			rgba(20, 20, 19, 0.42) 0%,
+			rgba(20, 20, 19, 0.22) 40%,
+			rgba(20, 20, 19, 0.34) 100%
+		);
+}
+
+/* Paint page content above the fixed field. The main stacking context also
+   keeps negative-z hero decorations above the canvas. */
+#main-content,
+.site-footer {
+	position: relative;
+	z-index: 1;
+}
+
+/* The footer becomes a lightly translucent ink sheet over the field. */
+.site-footer {
+	background: rgba(17, 17, 17, 0.86);
+}
+
+html[data-theme="dark"] .site-footer {
+	background: rgba(14, 14, 13, 0.86);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.site-acid {
+		opacity: 0.42;
+	}
+
+	html[data-theme="dark"] .site-acid {
+		opacity: 0.5;
+	}
+}
