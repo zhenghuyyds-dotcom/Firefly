@@ -385,26 +385,43 @@ export default function PixelTrail({
       // Interpolate only between pointer samples. Burst sparks are transient
       // particles and must not become the anchor for the next mouse move.
       const last = state.lastTouch;
-      if (last) {
-        const dx = last.x - x;
-        const dy = last.y - y;
-        const dd = dx * dx + dy * dy;
-        const force = Math.max(0.3, Math.min(dd * 10000, 1));
-        state.force = force;
-        if (s.interpolate) {
-          const lines = Math.ceil(dd / Math.pow((s.trailSize * 0.5) / s.interpolate, 2));
-          if (lines > 1) {
-            for (let i = 1; i < lines; i++) {
-              points.push({ x: last.x - (dx / lines) * i, y: last.y - (dy / lines) * i, age: 0, force, vx, vy });
-            }
-          }
-        }
-      } else {
+      if (!last) {
+        // Start with an invisible anchor so a tiny cursor jiggle does not
+        // immediately paint a full-strength dot.
+        const anchor = { x, y, age: 0, force: 0, vx: 0, vy: 0 };
+        points.push(anchor);
+        state.lastTouch = anchor;
         state.force = 0;
+        return;
       }
-      const point = { x, y, age: 0, force: state.force, vx, vy };
-      points.push(point);
-      state.lastTouch = point;
+      const dx = x - last.x;
+      const dy = y - last.y;
+      const dist = Math.hypot(dx, dy);
+      // Stamps blend additively with `screen`. Packing them closer than a few
+      // grid cells made short moves pile up into a saturated round blot. Keep
+      // interpolation density bounded so faint strokes stay faint.
+      const nominalStep = (s.trailSize * 0.5) / Math.max(1, s.interpolate || 1);
+      const safeStep = Math.max(2 / Math.max(1, s.gridSize), s.trailSize * 0.3);
+      const step = Math.max(nominalStep, safeStep);
+      if (dist < step) return;
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const dd = dx * dx + dy * dy;
+      const force = Math.max(0.3, Math.min(dd * 10000, 1));
+      state.force = force;
+      let px = last.x;
+      let py = last.y;
+      let remaining = dist;
+      let anchor = last;
+      while (remaining >= step) {
+        px += ux * step;
+        py += uy * step;
+        remaining -= step;
+        const point = { x: px, y: py, age: 0, force, vx, vy };
+        points.push(point);
+        anchor = point;
+      }
+      state.lastTouch = anchor;
     };
 
     const drawTouch = point => {
@@ -628,6 +645,9 @@ export default function PixelTrail({
         } else {
           pointer.vx = 0;
           pointer.vy = 0;
+          // A new stroke after re-entering the window must not connect back to
+          // an old anchor across the screen.
+          state.lastTouch = null;
         }
         addTouch(x, y, pointer.vx * s.flow * 0.3, pointer.vy * s.flow * 0.3);
         wake();

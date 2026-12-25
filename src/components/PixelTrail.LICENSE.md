@@ -9,9 +9,11 @@
 
 Local changes: the site mounts it through `PixelTrailLayer.jsx`, which keeps the
 overlay off coarse-pointer devices and honours `prefers-reduced-motion`. In
-`PixelTrail.jsx`, pointer interpolation is anchored to the last pointer sample
-instead of click-burst sparks, and click-burst sparks use a lighter stamp
-(`force: 0.2`) so they do not pile up into a smear when moving after a click.
+`PixelTrail.jsx`, pointer stamps are anchored to the last pointer sample (never
+to click-burst sparks), placed at a minimum spacing based on grid size and trail
+size so short or slow moves cannot saturate into a round blot, and each new
+pointer entry starts a fresh stroke. Click-burst sparks use a lighter stamp
+(`force: 0.2`) so they stay faint behind the pointer trail.
 
 ## License
 
