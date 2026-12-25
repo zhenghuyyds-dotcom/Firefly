@@ -83,22 +83,6 @@ const zh = {
 		description:
 			"快乐日记：注册自己的账号，在可换色的日记纸上直接写字，给文字换颜色、换字体，也可以换一张喜欢的纸。",
 		eyebrow: "只属于你的日记本",
-		heroLine1: "把今天，",
-		heroLine2: "写成会发光的纸。",
-		heroIssuePrefix: "第",
-		heroIssueSuffix: "卷",
-		heroFoot: ["写下", "上色", "珍藏"],
-		heroFootNote: "没有信息流，没有噪音，只有你。",
-		previewKicker: "今天这一页",
-		previewRead: "翻开这一页",
-		previewAria: "翻开最新一页：{title}",
-		previewSampleTitle: "把今天写成一张会呼吸的纸",
-		previewSampleExcerpt:
-			"不用等特别的日子，也不用写得多漂亮。打开一张空白的纸，第一句话落下去，这一天就有了形状。",
-		previewNoteTop: "写下今天",
-		previewNoteEm: "让它发光。",
-		previewSwatchLabel: "纸张色调",
-		previewSwatchHint: "选一张今天的纸",
 		heroRows: [
 			{
 				parts: [
@@ -667,22 +651,6 @@ const en: Dictionary = {
 		description:
 			"Happy Diary: Create your own account, type directly on colored paper, change text colors and fonts, or pick a new sheet of paper.",
 		eyebrow: "A diary that belongs only to you",
-		heroLine1: "Write today,",
-		heroLine2: "let it glow.",
-		heroIssuePrefix: "VOL.",
-		heroIssueSuffix: "",
-		heroFoot: ["WRITE", "COLOR", "KEEP"],
-		heroFootNote: "NO FEED. NO NOISE. JUST YOU.",
-		previewKicker: "Today's page",
-		previewRead: "Open this page",
-		previewAria: "Open the latest page: {title}",
-		previewSampleTitle: "Turn today into a living page",
-		previewSampleExcerpt:
-			"You do not need a special day or a perfect draft. Open a blank page, write the first sentence, and the day starts to take shape.",
-		previewNoteTop: "WRITE IT DOWN",
-		previewNoteEm: "let it glow.",
-		previewSwatchLabel: "Paper tone",
-		previewSwatchHint: "Pick today's paper",
 		heroRows: [
 			{
 				parts: [
