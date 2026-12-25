@@ -8,9 +8,10 @@
 - Runtime dependencies: none beyond the existing React setup (uses WebGL2 directly)
 
 Local changes: the site mounts it through `PixelTrailLayer.jsx`, which keeps the
-overlay off coarse-pointer devices and honours `prefers-reduced-motion`, and
-the trail-expiry loop removes expired points without mutating the array while
-iterating it.
+overlay off coarse-pointer devices and honours `prefers-reduced-motion`. In
+`PixelTrail.jsx`, pointer interpolation is anchored to the last pointer sample
+instead of click-burst sparks, and click-burst sparks use a lighter stamp
+(`force: 0.2`) so they do not pile up into a smear when moving after a click.
 
 ## License
 

@@ -375,13 +375,16 @@ export default function PixelTrail({
       imageCells: 0,
       imageWidth: 0,
       imageHeight: 0,
+      lastTouch: null,
       pointer: { x: 0, y: 0, at: 0, vx: 0, vy: 0, inside: false }
     };
 
     const addTouch = (x, y, vx, vy) => {
       const s = settingsRef.current;
       const { points } = state;
-      const last = points[points.length - 1];
+      // Interpolate only between pointer samples. Burst sparks are transient
+      // particles and must not become the anchor for the next mouse move.
+      const last = state.lastTouch;
       if (last) {
         const dx = last.x - x;
         const dy = last.y - y;
@@ -396,8 +399,12 @@ export default function PixelTrail({
             }
           }
         }
+      } else {
+        state.force = 0;
       }
-      points.push({ x, y, age: 0, force: state.force, vx, vy });
+      const point = { x, y, age: 0, force: state.force, vx, vy };
+      points.push(point);
+      state.lastTouch = point;
     };
 
     const drawTouch = point => {
@@ -447,7 +454,10 @@ export default function PixelTrail({
       for (let i = state.points.length - 1; i >= 0; i -= 1) {
         const point = state.points[i];
         point.age += delta * 1000;
-        if (point.age > s.maxAge) state.points.splice(i, 1);
+        if (point.age > s.maxAge) {
+          if (state.lastTouch === point) state.lastTouch = null;
+          state.points.splice(i, 1);
+        }
       }
       if (!state.points.length) state.force = 0;
       if (s.flow > 0 || s.gravity !== 0) {
@@ -471,7 +481,9 @@ export default function PixelTrail({
           x,
           y,
           age: 0,
-          force: 1,
+          // Lightweight sparks: overlapping full-strength stamps turned the
+          // burst into a large blot that looked like a leftover smear.
+          force: 0.2,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed
         });
