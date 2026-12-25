@@ -181,6 +181,7 @@ let headerImageBtnEl = $state<HTMLButtonElement | null>(null);
 let showImageFab = $state(false);
 let attachmentBusy = $state(false);
 let attachmentInputEl = $state<HTMLInputElement | null>(null);
+let attachmentDownloadingId = $state<string | null>(null);
 let fileDragActive = $state(false);
 
 let paneEl = $state<HTMLElement>();
@@ -772,6 +773,58 @@ function insertAttachmentFigure(url: string, id: string, originalName: string, s
 	refreshFromEditor();
 	placeCaretAtEnd(next);
 	window.setTimeout(() => updateBlockRailForIndex(blockIndexForNode(figure)), 0);
+}
+
+/**
+ * Download through fetch + blob instead of navigating to the API URL.
+ * Besides giving us a real error message, this keeps embedded WebViews
+ * (including the Windows shell) from mistaking a download navigation for
+ * an offline page.
+ */
+async function handleAttachmentDownload(
+	event: MouseEvent,
+	anchor: HTMLAnchorElement,
+): Promise<void> {
+	if (event.button !== 0) return;
+	event.preventDefault();
+	const figure = anchor.closest<HTMLElement>("figure[data-attachment-id]");
+	const id = figure?.dataset.attachmentId ?? "";
+	if (!/^[a-f0-9]{24}$/.test(id) || attachmentDownloadingId) return;
+	const name =
+		anchor.getAttribute("download") ||
+		figure?.querySelector(".diary-attachment__name")?.textContent?.trim() ||
+		"attachment";
+	attachmentDownloadingId = id;
+	anchor.classList.add("is-downloading");
+	anchor.setAttribute("aria-busy", "true");
+	try {
+		const response = await fetch(`/api/attachments/${id}`, {
+			credentials: "same-origin",
+			cache: "no-store",
+		});
+		if (!response.ok) throw new Error(t.attachmentDownloadFailed);
+		const blob = await response.blob();
+		if (!blob.size) throw new Error(t.attachmentDownloadFailed);
+		const objectUrl = URL.createObjectURL(blob);
+		const trigger = document.createElement("a");
+		trigger.href = objectUrl;
+		trigger.download = name;
+		trigger.rel = "noopener";
+		trigger.style.display = "none";
+		document.body.appendChild(trigger);
+		trigger.click();
+		trigger.remove();
+		window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+	} catch (error) {
+		saveMessage = {
+			kind: "error",
+			text: error instanceof Error && error.message ? error.message : t.attachmentDownloadFailed,
+		};
+	} finally {
+		attachmentDownloadingId = null;
+		anchor.classList.remove("is-downloading");
+		anchor.removeAttribute("aria-busy");
+	}
 }
 
 async function uploadAttachments(files: File[]): Promise<void> {
@@ -1865,6 +1918,11 @@ function handleEditorKeydown(event: KeyboardEvent): void {
 
 function handleEditorClick(event: MouseEvent): void {
 	const target = event.target as HTMLElement | null;
+	const attachmentLink = target?.closest<HTMLAnchorElement>("a.diary-attachment__download");
+	if (attachmentLink && editorEl?.contains(attachmentLink)) {
+		void handleAttachmentDownload(event, attachmentLink);
+		return;
+	}
 	if (target instanceof HTMLInputElement && target.type === "checkbox") {
 		event.stopPropagation();
 		if (target.checked) target.setAttribute("checked", "");

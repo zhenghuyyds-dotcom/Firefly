@@ -8255,6 +8255,12 @@ html[data-theme="dark"] .folder-delete-confirm {
 	outline-offset: 2px;
 }
 
+.prose .diary-attachment__download.is-downloading,
+.rich-editor .diary-attachment__download.is-downloading {
+	opacity: 0.65;
+	pointer-events: none;
+}
+
 @media (max-width: 600px) {
 	.pane-header__tools {
 		justify-content: flex-start;
