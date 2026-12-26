@@ -460,6 +460,18 @@
 	margin-bottom: 0;
 }
 
+.rich-editor .diary-toggle > div {
+	padding-left: 48px;
+}
+
+.block-rail--nested {
+	z-index: 66;
+}
+
+.block-rail__menu.block-command-menu.block-rail__menu--nested {
+	width: min(312px, calc(100vw - 120px));
+}
+
 .rich-editor table,
 .prose table {
 	width: 100%;
@@ -496,6 +508,14 @@
 		left: 34px;
 		width: min(296px, calc(100vw - 68px));
 		max-height: min(430px, 68vh);
+	}
+
+	.rich-editor .diary-toggle > div {
+		padding-left: 38px;
+	}
+
+	.block-rail__menu.block-command-menu.block-rail__menu--nested {
+		width: min(296px, calc(100vw - 112px));
 	}
 
 	.block-command-item__hint {

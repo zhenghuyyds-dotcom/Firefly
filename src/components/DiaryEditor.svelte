@@ -272,7 +272,11 @@ let customHighlightHex = $state("#f3ff5c");
 let blockIndex = $state(-1);
 let blockCount = $state(1);
 let blockRailTop = $state(0);
+let blockRailLeft = $state(12);
 let blockRailVisible = $state(false);
+let blockRailNested = $state(false);
+let blockRailEl = $state<HTMLDivElement | null>(null);
+let blockContainerEl: HTMLElement | null = null;
 let blockMenuOpen = $state(false);
 let blockInsertOpen = $state(false);
 let blockInsertQuery = $state("");
@@ -282,6 +286,10 @@ let blockInsertUrl = $state("");
 let blockInsertError = $state("");
 let blockInsertSearchEl = $state<HTMLInputElement | null>(null);
 let blockInsertUrlEl = $state<HTMLInputElement | null>(null);
+let blockInsertMenuEl = $state<HTMLDivElement | null>(null);
+let blockInsertMenuTop = $state<number | null>(null);
+let blockInsertMenuLeft = $state<number | null>(null);
+let blockInsertMenuMaxHeight = $state<number | null>(null);
 let draggingBlockIndex = $state(-1);
 let dropTargetIndex = $state(-1);
 let dropPosition = $state<DropPosition | null>(null);
@@ -371,6 +379,72 @@ function normalizeTopLevelBlocks(root: HTMLElement): void {
 	root.replaceChildren(fragment);
 }
 
+function isToggleBody(element: Element | null): element is HTMLElement {
+	return (
+		element instanceof HTMLElement &&
+		element.tagName === "DIV" &&
+		element.parentElement instanceof HTMLElement &&
+		element.parentElement.matches("details.diary-toggle")
+	);
+}
+
+function blocksForContainer(container: HTMLElement | null): HTMLElement[] {
+	if (!container) return [];
+	return Array.from(container.children).filter(
+		(child): child is HTMLElement => child instanceof HTMLElement,
+	);
+}
+
+function activeBlockContainer(): HTMLElement | null {
+	if (!editorEl) return null;
+	if (blockContainerEl && blockContainerEl !== editorEl) {
+		if (isToggleBody(blockContainerEl) && editorEl.contains(blockContainerEl)) {
+			return blockContainerEl;
+		}
+		blockContainerEl = null;
+	}
+	return editorEl;
+}
+
+function activeBlocks(): HTMLElement[] {
+	return blocksForContainer(activeBlockContainer());
+}
+
+function blockContainerForNode(node: Node | null): HTMLElement | null {
+	if (!editorEl || !node || (node !== editorEl && !editorEl.contains(node))) return null;
+	let current: Node | null = node;
+	while (current && current !== editorEl) {
+		if (current instanceof HTMLElement && isToggleBody(current)) return current;
+		current = current.parentNode;
+	}
+	return editorEl;
+}
+
+function closestBlockInContainer(container: HTMLElement, start: Node | null): HTMLElement | null {
+	if (!start || (start !== container && !container.contains(start))) return null;
+	let node: Node | null = start;
+	while (node && node.parentNode !== container) node = node.parentNode;
+	return node instanceof HTMLElement && node.parentElement === container ? node : null;
+}
+
+function blockLocationForNode(
+	start: Node | null,
+): { container: HTMLElement; block: HTMLElement; index: number } | null {
+	const container = blockContainerForNode(start);
+	if (!container) return null;
+	const block = closestBlockInContainer(container, start);
+	if (!block) return null;
+	const index = blocksForContainer(container).indexOf(block);
+	return index >= 0 ? { container, block, index } : null;
+}
+
+function normalizeToggleBodies(root: HTMLElement): void {
+	root.querySelectorAll<HTMLElement>("details.diary-toggle > div").forEach((body) => {
+		normalizeTopLevelBlocks(body);
+		if (!body.children.length) body.innerHTML = "<p><br></p>";
+	});
+}
+
 function ensureEditorHasBlock(root: HTMLElement): void {
 	normalizeTopLevelBlocks(root);
 	if (!root.children.length) root.innerHTML = "<p><br></p>";
@@ -379,6 +453,7 @@ function ensureEditorHasBlock(root: HTMLElement): void {
 function normalizeEditorHtml(root: HTMLElement): string {
 	const clone = root.cloneNode(true) as HTMLElement;
 	normalizeTopLevelBlocks(clone);
+	normalizeToggleBodies(clone);
 	clone.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((input) => {
 		if (input.checked) input.setAttribute("checked", "");
 		else input.removeAttribute("checked");
@@ -447,6 +522,7 @@ function normalizeEditorHtml(root: HTMLElement): string {
 }
 
 function prepareEditorInputs(root: HTMLElement): void {
+	normalizeToggleBodies(root);
 	root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((input) => {
 		input.disabled = false;
 		input.removeAttribute("disabled");
@@ -502,7 +578,8 @@ function refreshFromEditor(): void {
 	if (selectedImageId && !editorEl.querySelector(`figure[data-media-id="${selectedImageId}"]`)) {
 		selectedImageId = null;
 	}
-	blockCount = editorEl.children.length;
+	const container = activeBlockContainer() ?? editorEl;
+	blockCount = blocksForContainer(container).length;
 	if (blockIndex >= blockCount) {
 		blockIndex = blockCount - 1;
 		blockMenuOpen = false;
@@ -682,6 +759,45 @@ async function prepareImageFile(file: File): Promise<File> {
 	return new File([blob], `${base}.webp`, { type: blob.type || "image/webp" });
 }
 
+function insertFigureAtActiveAnchor(figure: HTMLElement): void {
+	if (!editorEl) return;
+	let anchor = imageAnchorBlock && editorEl.contains(imageAnchorBlock) ? imageAnchorBlock : null;
+	let container = anchor ? blockContainerForNode(anchor) : null;
+	if (!anchor && imageTargetRange) {
+		const location = blockLocationForNode(imageTargetRange.startContainer);
+		anchor = location?.block ?? null;
+		container = location?.container ?? null;
+	}
+	if (anchor && container && anchor.parentElement === container) {
+		const anchorOnlyBlock = container.children.length === 1;
+		const anchorEmpty =
+			anchorOnlyBlock &&
+			!(anchor.textContent || "").replace(/[\u200b\u00a0]/g, " ").trim() &&
+			!anchor.querySelector("img, input, hr, table, pre, figure");
+		if (anchorEmpty) {
+			container.insertBefore(figure, anchor);
+			anchor.remove();
+		} else {
+			anchor.after(figure);
+		}
+	} else {
+		container = editorEl;
+		editorEl.appendChild(figure);
+	}
+	let next = figure.nextElementSibling as HTMLElement | null;
+	if (!next) {
+		next = document.createElement("p");
+		next.innerHTML = "<br>";
+		figure.after(next);
+	}
+	imageAnchorBlock = figure;
+	blockContainerEl = container === editorEl ? null : container;
+	blockIndex = blocksForContainer(container).indexOf(figure);
+	refreshFromEditor();
+	placeCaretAtEnd(next);
+	window.setTimeout(() => updateBlockRailFromSelection(), 0);
+}
+
 function insertImageFigure(url: string, id: string, originalName: string): void {
 	if (!editorEl) return;
 	const figure = document.createElement("figure");
@@ -698,35 +814,7 @@ function insertImageFigure(url: string, id: string, originalName: string): void 
 	img.draggable = false;
 	figure.appendChild(img);
 
-	let anchor = imageAnchorBlock && editorEl.contains(imageAnchorBlock) ? imageAnchorBlock : null;
-	if (!anchor && imageTargetRange) {
-		anchor = closestTopLevelBlock(imageTargetRange.startContainer);
-	}
-	if (anchor && anchor.parentElement === editorEl) {
-		const anchorOnlyBlock = editorEl.children.length === 1;
-		const anchorEmpty =
-			anchorOnlyBlock &&
-			!(anchor.textContent || "").replace(/[\u200b\u00a0]/g, " ").trim() &&
-			!anchor.querySelector("img, input, hr, table, pre, figure");
-		if (anchorEmpty) {
-			editorEl.insertBefore(figure, anchor);
-			anchor.remove();
-		} else {
-			anchor.after(figure);
-		}
-	} else {
-		editorEl.appendChild(figure);
-	}
-	let next = figure.nextElementSibling as HTMLElement | null;
-	if (!next) {
-		next = document.createElement("p");
-		next.innerHTML = "<br>";
-		figure.after(next);
-	}
-	imageAnchorBlock = figure;
-	refreshFromEditor();
-	placeCaretAtEnd(next);
-	window.setTimeout(() => updateBlockRailForIndex(blockIndexForNode(figure)), 0);
+	insertFigureAtActiveAnchor(figure);
 }
 
 async function uploadImages(files: File[]): Promise<void> {
@@ -770,7 +858,7 @@ function pickImage(): void {
 		const range = selection.getRangeAt(0);
 		if (editorEl.contains(range.commonAncestorContainer)) {
 			imageTargetRange = range.cloneRange();
-			imageAnchorBlock = closestTopLevelBlock(range.startContainer);
+			imageAnchorBlock = blockLocationForNode(range.startContainer)?.block ?? null;
 		}
 	}
 	fileInputEl?.click();
@@ -833,35 +921,7 @@ function insertAttachmentFigure(url: string, id: string, originalName: string, s
 	download.setAttribute("aria-label", t.attachmentFileAria.replace("{name}", name));
 	figure.append(icon, meta, download);
 
-	let anchor = imageAnchorBlock && editorEl.contains(imageAnchorBlock) ? imageAnchorBlock : null;
-	if (!anchor && imageTargetRange) {
-		anchor = closestTopLevelBlock(imageTargetRange.startContainer);
-	}
-	if (anchor && anchor.parentElement === editorEl) {
-		const anchorOnlyBlock = editorEl.children.length === 1;
-		const anchorEmpty =
-			anchorOnlyBlock &&
-			!(anchor.textContent || "").replace(/[\u200b\u00a0]/g, " ").trim() &&
-			!anchor.querySelector("img, input, hr, table, pre, figure");
-		if (anchorEmpty) {
-			editorEl.insertBefore(figure, anchor);
-			anchor.remove();
-		} else {
-			anchor.after(figure);
-		}
-	} else {
-		editorEl.appendChild(figure);
-	}
-	let next = figure.nextElementSibling as HTMLElement | null;
-	if (!next) {
-		next = document.createElement("p");
-		next.innerHTML = "<br>";
-		figure.after(next);
-	}
-	imageAnchorBlock = figure;
-	refreshFromEditor();
-	placeCaretAtEnd(next);
-	window.setTimeout(() => updateBlockRailForIndex(blockIndexForNode(figure)), 0);
+	insertFigureAtActiveAnchor(figure);
 }
 
 /**
@@ -978,7 +1038,7 @@ function pickAttachment(): void {
 		const range = selection.getRangeAt(0);
 		if (editorEl.contains(range.commonAncestorContainer)) {
 			imageTargetRange = range.cloneRange();
-			imageAnchorBlock = closestTopLevelBlock(range.startContainer);
+			imageAnchorBlock = blockLocationForNode(range.startContainer)?.block ?? null;
 		}
 	}
 	attachmentInputEl?.click();
@@ -1063,7 +1123,7 @@ function closestTopLevelBlock(start: Node | null): HTMLElement | null {
 
 function blockIndexForNode(node: HTMLElement | null): number {
 	if (!node) return -1;
-	return topLevelBlocks().indexOf(node);
+	return blockLocationForNode(node)?.index ?? -1;
 }
 
 function insertCommandDefs(): InsertCommandDef[] {
@@ -1137,20 +1197,56 @@ function resetBlockInsertState(): void {
 	blockInsertUrlMode = null;
 	blockInsertUrl = "";
 	blockInsertError = "";
+	blockInsertMenuTop = null;
+	blockInsertMenuLeft = null;
+	blockInsertMenuMaxHeight = null;
 }
 
 function closeBlockInsertMenu(restoreFocus = false): void {
 	const wasOpen = blockInsertOpen;
 	resetBlockInsertState();
 	if (restoreFocus && wasOpen && editorEl) {
-		const blocks = topLevelBlocks();
+		const blocks = activeBlocks();
 		const target = blocks[blockIndex] ?? blocks[0];
 		if (target) placeCaretAtEnd(target);
 	}
 }
 
+function fitBlockInsertMenu(): void {
+	if (!blockInsertOpen || !blockInsertMenuEl || !paneEl) return;
+	const paneRect = paneEl.getBoundingClientRect();
+	const naturalHeight = blockInsertMenuEl.scrollHeight + 4;
+	const menuWidth = blockInsertMenuEl.offsetWidth;
+	const margin = 12;
+	const baseLeft = blockRailNested ? blockRailLeft + 34 : 44;
+	const maxViewportRight = window.innerWidth - margin;
+	let nextLeft = baseLeft;
+	if (paneRect.left + nextLeft + menuWidth > maxViewportRight) {
+		nextLeft = Math.max(margin - paneRect.left, maxViewportRight - menuWidth - paneRect.left);
+	}
+	blockInsertMenuLeft = Math.abs(nextLeft - baseLeft) > 0.5 ? Math.round(nextLeft) : null;
+	const defaultTop = blockRailTop + 34;
+	const defaultViewportTop = paneRect.top + defaultTop;
+	const availableBelow = window.innerHeight - defaultViewportTop - margin;
+	const railViewportTop = paneRect.top + blockRailTop;
+	const availableAbove = railViewportTop - 8 - margin;
+	if (availableBelow >= naturalHeight) {
+		blockInsertMenuTop = null;
+		blockInsertMenuMaxHeight = null;
+		return;
+	}
+	if (availableAbove > availableBelow) {
+		const height = Math.max(160, Math.min(naturalHeight, availableAbove));
+		blockInsertMenuTop = Math.max(margin - paneRect.top, blockRailTop - 8 - height);
+		blockInsertMenuMaxHeight = height < naturalHeight ? Math.floor(height) : null;
+		return;
+	}
+	blockInsertMenuTop = null;
+	blockInsertMenuMaxHeight = Math.max(160, Math.floor(Math.min(naturalHeight, availableBelow)));
+}
+
 async function openBlockInsertMenu(): Promise<void> {
-	if (!editorEl || blockIndex < 0 || draggingBlockIndex >= 0) return;
+	if (!editorEl || blockIndex < 0 || !activeBlocks()[blockIndex] || draggingBlockIndex >= 0) return;
 	blockMenuOpen = false;
 	resetBlockInsertState();
 	blockInsertOpen = true;
@@ -1159,6 +1255,7 @@ async function openBlockInsertMenu(): Promise<void> {
 	closeWeatherMenu();
 	await tick();
 	blockInsertSearchEl?.focus({ preventScroll: true });
+	fitBlockInsertMenu();
 }
 
 async function backToInsertList(): Promise<void> {
@@ -1167,6 +1264,7 @@ async function backToInsertList(): Promise<void> {
 	blockInsertError = "";
 	await tick();
 	blockInsertSearchEl?.focus({ preventScroll: true });
+	fitBlockInsertMenu();
 }
 
 function handleInsertSearchInput(): void {
@@ -1221,24 +1319,29 @@ function insertBlockAfterActive(
 	options: { caretTarget?: HTMLElement | null; appendParagraph?: boolean } = {},
 ): HTMLElement | null {
 	if (!editorEl) return null;
-	const blocks = topLevelBlocks();
+	const container = activeBlockContainer() ?? editorEl;
+	const blocks = blocksForContainer(container);
 	const current = blocks[blockIndex] ?? blocks[blocks.length - 1];
-	if (current && current.parentElement === editorEl) current.after(element);
-	else editorEl.appendChild(element);
+	if (current && current.parentElement === container) current.after(element);
+	else container.appendChild(element);
 	let trailing: HTMLElement | null = null;
 	if (options.appendParagraph) {
 		trailing = document.createElement("p");
 		trailing.innerHTML = "<br>";
 		element.after(trailing);
 	}
-	const newIndex = blockIndexForNode(element);
+	const newIndex = blocksForContainer(container).indexOf(element);
+	blockContainerEl = container === editorEl ? null : container;
 	if (newIndex >= 0) blockIndex = newIndex;
 	refreshFromEditor();
 	const focusTarget = options.caretTarget ?? trailing ?? element;
 	placeCaretAtEnd(focusTarget);
 	window.setTimeout(() => {
-		const currentIndex = blockIndexForNode(element);
-		if (currentIndex >= 0) updateBlockRailForIndex(currentIndex);
+		updateBlockRailFromSelection();
+		if (!blockRailNested) {
+			const currentIndex = blockIndexForNode(element);
+			if (currentIndex >= 0) updateBlockRailForIndex(currentIndex);
+		}
 	}, 0);
 	return element;
 }
@@ -1324,10 +1427,11 @@ async function runInsertCommand(id: InsertCommandId): Promise<void> {
 		blockInsertError = "";
 		await tick();
 		blockInsertUrlEl?.focus({ preventScroll: true });
+		fitBlockInsertMenu();
 		return;
 	}
 	if (id === "image" || id === "file") {
-		const anchor = topLevelBlocks()[blockIndex] ?? null;
+		const anchor = activeBlocks()[blockIndex] ?? null;
 		imageTargetRange = null;
 		imageAnchorBlock = anchor;
 		closeBlockInsertMenu();
@@ -1352,25 +1456,18 @@ async function runInsertCommand(id: InsertCommandId): Promise<void> {
 		case "h3":
 			insertBlockAfterActive(createEditorBlock("<h3><br></h3>"));
 			break;
-		case "bullets":
-			insertBlockAfterActive(createEditorBlock("<ul><li><br></li></ul>"), {
-				caretTarget: null,
-			});
-			{
-				const list = editorEl?.querySelector<HTMLElement>(":scope > ul:last-of-type");
-				const item = list?.lastElementChild as HTMLElement | null;
-				if (item) placeCaretAtEnd(item);
-			}
+		case "bullets": {
+			const list = insertBlockAfterActive(createEditorBlock("<ul><li><br></li></ul>"));
+			const item = list?.lastElementChild as HTMLElement | null;
+			if (item) placeCaretAtEnd(item);
 			break;
-		case "numbers":
-			insertBlockAfterActive(createEditorBlock("<ol><li><br></li></ol>"));
-			{
-				const lists = editorEl?.querySelectorAll<HTMLElement>(":scope > ol");
-				const list = lists?.[lists.length - 1];
-				const item = list?.lastElementChild as HTMLElement | null;
-				if (item) placeCaretAtEnd(item);
-			}
+		}
+		case "numbers": {
+			const list = insertBlockAfterActive(createEditorBlock("<ol><li><br></li></ol>"));
+			const item = list?.lastElementChild as HTMLElement | null;
+			if (item) placeCaretAtEnd(item);
 			break;
+		}
 		case "todo": {
 			const list = createEditorBlock(
 				'<ul class="contains-task-list"><li class="task-list-item"><input type="checkbox"><span><br></span></li></ul>',
@@ -1399,9 +1496,12 @@ async function runInsertCommand(id: InsertCommandId): Promise<void> {
 			const summary = document.createElement("summary");
 			summary.textContent = t.insertToggleDefault;
 			const body = document.createElement("div");
-			body.innerHTML = "<br>";
+			body.innerHTML = "<p><br></p>";
 			toggle.append(summary, body);
-			insertBlockAfterActive(toggle, { caretTarget: body, appendParagraph: true });
+			insertBlockAfterActive(toggle, {
+				caretTarget: body.firstElementChild as HTMLElement | null,
+				appendParagraph: true,
+			});
 			break;
 		}
 		case "code": {
@@ -1451,7 +1551,7 @@ async function submitBlockInsertUrl(event: Event): Promise<void> {
 }
 
 function duplicateActiveBlock(): void {
-	if (!editorEl || blockIndex < 0) return;
+	if (!editorEl || blockIndex < 0 || blockRailNested) return;
 	const node = topLevelBlocks()[blockIndex];
 	if (!node) return;
 	const clone = node.cloneNode(true) as HTMLElement;
@@ -1463,23 +1563,42 @@ function duplicateActiveBlock(): void {
 	placeCaretAtEnd(clone);
 }
 
-function updateBlockRailForIndex(index: number): void {
+function updateBlockRailForIndex(index: number, container: HTMLElement | null = null): void {
 	if (!paneEl || draggingBlockIndex >= 0) return;
-	const blocks = topLevelBlocks();
+	const targetContainer = container ?? activeBlockContainer() ?? editorEl;
+	const validContainer =
+		editorEl &&
+		(targetContainer === editorEl || (isToggleBody(targetContainer) && editorEl.contains(targetContainer)))
+			? targetContainer
+			: editorEl;
+	const blocks = blocksForContainer(validContainer);
 	if (index < 0 || index >= blocks.length) {
 		blockRailVisible = false;
 		blockMenuOpen = false;
 		closeBlockInsertMenu();
 		return;
 	}
-	if (index !== blockIndex) {
+	const containerChanged = validContainer !== activeBlockContainer();
+	if (index !== blockIndex || containerChanged) {
 		blockMenuOpen = false;
 		closeBlockInsertMenu();
 	}
+	blockContainerEl = validContainer === editorEl ? null : validContainer;
 	blockIndex = index;
+	blockCount = blocks.length;
 	const paneRect = paneEl.getBoundingClientRect();
 	const blockRect = blocks[index].getBoundingClientRect();
 	blockRailTop = Math.round(blockRect.top - paneRect.top + 2);
+	blockRailNested = validContainer !== editorEl;
+	if (blockRailNested) {
+		const addWidth =
+			blockRailEl?.querySelector<HTMLElement>(".block-rail__add")?.getBoundingClientRect().width ||
+			(window.matchMedia("(max-width: 720px)").matches ? 21 : 24);
+		const gap = window.matchMedia("(max-width: 720px)").matches ? 6 : 8;
+		blockRailLeft = Math.max(4, Math.round(blockRect.left - paneRect.left - addWidth - gap));
+	} else {
+		blockRailLeft = 12;
+	}
 	blockRailVisible = true;
 }
 
@@ -1494,13 +1613,13 @@ function updateBlockRailFromSelection(): void {
 	) {
 		return;
 	}
-	const index = blockIndexForNode(closestTopLevelBlock(selection.anchorNode));
-	if (index >= 0) updateBlockRailForIndex(index);
+	const location = blockLocationForNode(selection.anchorNode);
+	if (location) updateBlockRailForIndex(location.index, location.container);
 }
 
 function showBlockRailForNode(node: Node | null): void {
-	const index = blockIndexForNode(closestTopLevelBlock(node));
-	if (index >= 0) updateBlockRailForIndex(index);
+	const location = blockLocationForNode(node);
+	if (location) updateBlockRailForIndex(location.index, location.container);
 }
 
 function hideBlockRailIfIdle(): void {
@@ -1783,7 +1902,7 @@ function togglePaperMenu(): void {
 }
 
 function toggleBlockMenu(): void {
-	if (blockIndex < 0 || draggingBlockIndex >= 0) return;
+	if (blockIndex < 0 || blockRailNested || draggingBlockIndex >= 0) return;
 	closeBlockInsertMenu();
 	blockMenuOpen = !blockMenuOpen;
 	if (blockMenuOpen) {
@@ -1896,6 +2015,7 @@ function handleWeatherFocusOut(event: FocusEvent): void {
 }
 
 function moveActiveBlock(delta: number): void {
+	if (blockRailNested) return;
 	const blocks = topLevelBlocks();
 	const from = blockIndex;
 	const target = from + delta;
@@ -1911,7 +2031,7 @@ function moveActiveBlock(delta: number): void {
 }
 
 function deleteActiveBlock(): void {
-	if (!editorEl || blockIndex < 0) return;
+	if (!editorEl || blockIndex < 0 || blockRailNested) return;
 	const blocks = topLevelBlocks();
 	const node = blocks[blockIndex];
 	if (!node) return;
@@ -1935,7 +2055,7 @@ function deleteActiveBlock(): void {
 }
 
 function insertParagraphAfterActive(): void {
-	if (!editorEl || blockIndex < 0) return;
+	if (!editorEl || blockIndex < 0 || blockRailNested) return;
 	const blocks = topLevelBlocks();
 	const current = blocks[blockIndex];
 	if (!current) return;
@@ -1950,7 +2070,7 @@ function insertParagraphAfterActive(): void {
 }
 
 function handleBlockDragStart(event: DragEvent): void {
-	if (blockIndex < 0 || draggingBlockIndex >= 0) {
+	if (blockIndex < 0 || blockRailNested || draggingBlockIndex >= 0) {
 		event.preventDefault();
 		return;
 	}
@@ -2015,7 +2135,7 @@ async function handleEditorDrop(event: DragEvent): Promise<void> {
 		if (!droppedFiles.length) return;
 		event.preventDefault();
 		imageTargetRange = null;
-		imageAnchorBlock = closestTopLevelBlock(event.target as Node | null);
+		imageAnchorBlock = blockLocationForNode(event.target as Node | null)?.block ?? null;
 		const imageFiles = droppedFiles.filter(isImageFile);
 		const attachmentFiles = droppedFiles.filter((file) => !isImageFile(file));
 		if (imageFiles.length) await uploadImages(imageFiles);
@@ -2336,14 +2456,15 @@ function insertImportedHtml(html: string): boolean {
 	}
 
 	if (!range.collapsed) range.deleteContents();
-	const block = closestTopLevelBlock(range.startContainer);
+	const location = blockLocationForNode(range.startContainer);
+	const block = location?.block ?? null;
+	const container = location?.container ?? editorEl;
 	if (block && ["P", "H1", "H2", "H3", "H4", "H5", "H6"].includes(block.tagName)) {
 		const tailRange = document.createRange();
 		tailRange.setStart(range.startContainer, range.startOffset);
 		tailRange.setEnd(block, block.childNodes.length);
 		const tailFragment = tailRange.extractContents();
-		const parent = block.parentNode;
-		if (!parent) return false;
+		const parent = container;
 		const nextSibling = block.nextSibling;
 		const keepTail = nodeHasVisibleContent(tailFragment);
 		if (!nodeHasVisibleContent(block)) block.remove();
@@ -2368,13 +2489,16 @@ function insertImportedHtml(html: string): boolean {
 			}
 		}
 		normalizeTopLevelBlocks(editorEl);
+		normalizeToggleBodies(editorEl);
 		return true;
 	}
 
 	if (!block) {
 		const last = fragment.lastChild;
 		range.insertNode(fragment);
-		if (last && last.parentNode === editorEl) {
+		normalizeTopLevelBlocks(editorEl);
+		normalizeToggleBodies(editorEl);
+		if (last && last.parentNode && editorEl.contains(last.parentNode)) {
 			const nextRange = document.createRange();
 			nextRange.setStartAfter(last);
 			nextRange.collapse(true);
@@ -2504,17 +2628,18 @@ function handleEditorKeydown(event: KeyboardEvent): void {
 		!event.isComposing
 	) {
 		const selection = window.getSelection();
-		const block = selection?.isCollapsed
-			? closestTopLevelBlock(selection.anchorNode)
+		const location = selection?.isCollapsed
+			? blockLocationForNode(selection.anchorNode)
 			: null;
+		const block = location?.block ?? null;
 		if (
+			location &&
 			block &&
 			["P", "H1", "H2", "H3", "H4", "H5", "H6"].includes(block.tagName) &&
 			!nodeHasVisibleContent(block)
 		) {
 			event.preventDefault();
-			const index = blockIndexForNode(block);
-			if (index >= 0) updateBlockRailForIndex(index);
+			updateBlockRailForIndex(location.index, location.container);
 			void openBlockInsertMenu();
 			return;
 		}
@@ -2626,7 +2751,7 @@ async function handlePaste(event: ClipboardEvent): Promise<void> {
 			const range = selection.getRangeAt(0);
 			if (editorEl.contains(range.commonAncestorContainer)) {
 				imageTargetRange = range.cloneRange();
-				imageAnchorBlock = closestTopLevelBlock(range.startContainer);
+				imageAnchorBlock = blockLocationForNode(range.startContainer)?.block ?? null;
 			}
 		}
 		if (imageFiles.length) await uploadImages(imageFiles);
@@ -3090,6 +3215,7 @@ function handleViewportChange(): void {
 	if (selectedImageId) updateImageSelectionLayout();
 	if (toolbarVisible) scheduleToolbarUpdate();
 	if (blockRailVisible && blockIndex >= 0) updateBlockRailForIndex(blockIndex);
+	if (blockInsertOpen) fitBlockInsertMenu();
 	updateImageFabVisibility();
 }
 
@@ -3539,8 +3665,10 @@ onMount(() => {
 				<div
 					class="block-rail"
 					class:block-rail--active={blockMenuOpen}
+					class:block-rail--nested={blockRailNested}
 					class:block-rail--insert-open={blockInsertOpen}
-					style={`top:${blockRailTop}px`}
+					bind:this={blockRailEl}
+					style={`top:${blockRailTop}px; left:${blockRailLeft}px`}
 				>
 					<button
 						type="button"
@@ -3551,33 +3679,35 @@ onMount(() => {
 						aria-expanded={blockInsertOpen}
 						onclick={() => void openBlockInsertMenu()}>+</button
 					>
-					<button
-						type="button"
-						class="block-rail__btn block-rail__handle"
-						title={t.handleTitle}
-						aria-label={t.handleAria}
-						aria-expanded={blockMenuOpen}
-						draggable="true"
-						ondragstart={handleBlockDragStart}
-						ondragend={handleBlockDragEnd}
-						onclick={toggleBlockMenu}
-					>
-						<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true">
-							<circle cx="2.5" cy="3" r="1.25"></circle>
-							<circle cx="7.5" cy="3" r="1.25"></circle>
-							<circle cx="2.5" cy="8" r="1.25"></circle>
-							<circle cx="7.5" cy="8" r="1.25"></circle>
-							<circle cx="2.5" cy="13" r="1.25"></circle>
-							<circle cx="7.5" cy="13" r="1.25"></circle>
-						</svg>
-					</button>
+					{#if !blockRailNested}
+						<button
+							type="button"
+							class="block-rail__btn block-rail__handle"
+							title={t.handleTitle}
+							aria-label={t.handleAria}
+							aria-expanded={blockMenuOpen}
+							draggable="true"
+							ondragstart={handleBlockDragStart}
+							ondragend={handleBlockDragEnd}
+							onclick={toggleBlockMenu}
+						>
+							<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true">
+								<circle cx="2.5" cy="3" r="1.25"></circle>
+								<circle cx="7.5" cy="3" r="1.25"></circle>
+								<circle cx="2.5" cy="8" r="1.25"></circle>
+								<circle cx="7.5" cy="8" r="1.25"></circle>
+								<circle cx="2.5" cy="13" r="1.25"></circle>
+								<circle cx="7.5" cy="13" r="1.25"></circle>
+							</svg>
+						</button>
+					{/if}
 				</div>
 				{#if blockMenuOpen}
 					<div
 						class="block-rail__menu"
 						role="menu"
 						aria-label={t.menuAria}
-						style={`top:${blockRailTop + 34}px`}
+						style={`top:${blockRailTop + 34}px${blockRailNested ? `; left:${blockRailLeft + 34}px` : ""}`}
 					>
 						<button
 							type="button"
@@ -3603,9 +3733,11 @@ onMount(() => {
 				{#if blockInsertOpen}
 					<div
 						class="block-rail__menu block-command-menu"
+						class:block-rail__menu--nested={blockRailNested}
 						role="dialog"
 						aria-label={t.insertMenuAria}
-						style={`top:${blockRailTop + 34}px`}
+						bind:this={blockInsertMenuEl}
+						style={`top:${blockInsertMenuTop ?? blockRailTop + 34}px${blockInsertMenuLeft !== null ? `; left:${blockInsertMenuLeft}px` : blockRailNested ? `; left:${blockRailLeft + 34}px` : ""}${blockInsertMenuMaxHeight ? `; max-height:${blockInsertMenuMaxHeight}px` : ""}`}
 					>
 						{#if blockInsertUrlMode}
 							<form class="block-command-url" onsubmit={submitBlockInsertUrl}>
