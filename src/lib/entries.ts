@@ -63,7 +63,7 @@ function parseStyleJson(raw: string): CleanStyleRules {
 	}
 }
 
-function rowToEntry(row: EntryRow): Entry {
+export function rowToEntry(row: EntryRow): Entry {
 	return {
 		id: Number(row.id),
 		user_id: row.user_id === null || row.user_id === undefined ? null : Number(row.user_id),
@@ -306,6 +306,12 @@ export async function deleteEntry(
 	publicId: string,
 ): Promise<boolean> {
 	if (!isValidPublicId(publicId)) return false;
+	await db
+		.prepare(
+			"DELETE FROM entry_shares WHERE entry_id IN (SELECT id FROM entries WHERE public_id = ? AND user_id = ?)",
+		)
+		.bind(publicId, userId)
+		.run();
 	const result = await db
 		.prepare("DELETE FROM entries WHERE public_id = ? AND user_id = ?")
 		.bind(publicId, userId)

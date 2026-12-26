@@ -1,0 +1,127 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getSessionUser } from "@/lib/auth";
+import { ensureSchema, getRuntimeEnv } from "@/lib/db";
+import {
+	displayEntryTitle,
+	formatDateTime,
+	formatDiaryDate,
+} from "@/lib/format";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
+import { renderMarkdown, sanitizeRichHtml } from "@/lib/markdown";
+import { isDarkColor } from "@/lib/palette";
+import { getSharedEntry, isShareToken, rewriteSharedContentUrls } from "@/lib/shares";
+
+const { DB } = getRuntimeEnv();
+await ensureSchema(DB);
+const locale = getLocaleFromRequest(Astro.request);
+const dict = getDictionary(locale);
+const t = dict.share;
+const user = await getSessionUser(DB, Astro.request).catch(() => null);
+const token = Astro.params.token ?? "";
+const entry = isShareToken(token) ? await getSharedEntry(DB, token) : null;
+
+if (!entry) {
+	Astro.response.status = 404;
+}
+
+const rendered = entry
+	? entry.content_format === "html"
+		? sanitizeRichHtml(entry.content)
+		: renderMarkdown(entry.content, entry.style)
+	: "";
+const contentHtml = entry ? rewriteSharedContentUrls(rendered, token) : "";
+const title = entry ? displayEntryTitle(entry.title, entry.excerpt, locale) : t.notFoundTitle;
+const darkPaper = entry ? isDarkColor(entry.paper_color) : false;
+const paperInk = darkPaper ? "#fffdf5" : "#1b1b1b";
+const paperMuted = darkPaper ? "rgba(255,253,245,.68)" : "rgba(27,27,27,.64)";
+const paperRule = darkPaper ? "rgba(255,253,245,.2)" : "rgba(27,27,27,.18)";
+const paperSoft = darkPaper ? "rgba(255,253,245,.09)" : "rgba(27,27,27,.06)";
+const paperStyle = entry
+	? `--paper:${entry.paper_color};--paper-ink:${paperInk};--paper-muted:${paperMuted};--paper-rule:${paperRule};--paper-soft:${paperSoft};`
+	: "";
+const dateLabel = entry ? (entry.diary_date ? formatDiaryDate(entry.diary_date, locale) : formatDateTime(entry.created_at, locale)) : "";
+const hasContent = contentHtml.replace(/<[^>]*>/g, "").trim().length > 0 || /<(img|video|audio|figure|iframe|table|hr)\b/i.test(contentHtml);
+---
+
+<BaseLayout title={title} description={entry ? t.publicDescription : t.notFoundMessage} user={user} active="" noindex={true}>
+	{entry ? (
+		<section class="share-page">
+			<div class="share-shell">
+				<div class="share-ribbon">
+					<span class="share-ribbon__badge">{t.publicBadge}</span>
+					<p>{t.publicHint}</p>
+				</div>
+				<article
+					class:list={["paper-sheet", "share-sheet", { "paper-sheet--dark": darkPaper }]}
+					style={paperStyle}
+				>
+					<div class="diary-article">
+						<header class="diary-article__head">
+							<div class="diary-article__meta">
+								<span class="meta-badge">{t.readOnlyBadge}</span>
+								{dateLabel && <span>{dateLabel}</span>}
+								{entry.weather && <span class="diary-article__chip diary-article__chip--weather">{entry.weather}</span>}
+							</div>
+							<h1 class="diary-article__title">{title}</h1>
+							<div class="diary-article__dates">
+								<span>{dict.layout.siteName}</span>
+								<span>{t.updatedAt.replace("{time}", formatDateTime(entry.updated_at, locale))}</span>
+							</div>
+						</header>
+						<hr class="diary-article__rule" />
+						{hasContent ? <div class="prose share-prose" set:html={contentHtml} /> : <p class="share-empty">{t.emptyBody}</p>}
+						<footer class="diary-article__foot">
+							<span>{t.publicFooter}</span>
+							<span class="diary-article__stamp">日 · 快乐日记</span>
+						</footer>
+					</div>
+				</article>
+				<p class="share-page__note">{t.publicNote}</p>
+			</div>
+		</section>
+	) : (
+		<section class="section" style="max-width:900px;">
+			<div class="empty-state">
+				<div class="empty-state__face" aria-hidden="true">{dict.notFound.face}</div>
+				<h3>{t.notFoundTitle}</h3>
+				<p>{t.notFoundMessage}</p>
+				<div style="display:flex;justify-content:center;flex-wrap:wrap;gap:12px;">
+					<a class="btn btn--primary" href="/">{dict.notFound.home} <span aria-hidden="true">→</span></a>
+					<a class="btn btn--ghost" href="/studio">{dict.notFound.openDiary}</a>
+					{user && <a class="btn btn--ghost" href="/studio">{dict.notFound.backPrivate}</a>}
+				</div>
+			</div>
+		</section>
+	)}
+</BaseLayout>
+
+<script is:inline>
+	(() => {
+		document.addEventListener("click", async (event) => {
+			const target = event.target;
+			const link = target instanceof Element ? target.closest("a.diary-attachment__download") : null;
+			if (!link) return;
+			event.preventDefault();
+			const href = link.getAttribute("href");
+			const name = link.getAttribute("download") || "attachment";
+			if (!href) return;
+			try {
+				const response = await fetch(href, { credentials: "same-origin" });
+				if (!response.ok) throw new Error("download failed");
+				const blob = await response.blob();
+				const url = URL.createObjectURL(blob);
+				const anchor = document.createElement("a");
+				anchor.href = url;
+				anchor.download = name;
+				anchor.rel = "noopener";
+				document.body.appendChild(anchor);
+				anchor.click();
+				anchor.remove();
+				window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+			} catch {
+				window.location.href = href;
+			}
+		});
+	})();
+</script>

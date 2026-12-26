@@ -41,6 +41,15 @@ type DropPosition = "before" | "after";
 type OutlineItem = { id: string; level: number; text: string };
 type InsertCommandGroup = "basic" | "advanced" | "media";
 type InsertUrlCommand = "video" | "audio" | "bookmark";
+type ShareBusy = "save" | "create" | "regenerate" | "disable" | null;
+type SharePayload = {
+	ok?: boolean;
+	enabled?: boolean;
+	token?: string | null;
+	path?: string | null;
+	url?: string | null;
+	error?: string;
+};
 type InsertCommandId =
 	| "text"
 	| "h1"
@@ -134,6 +143,7 @@ let {
 } = $props();
 const dict = $derived(getDictionary(locale));
 const t = $derived(dict.editor);
+const shareT = $derived(dict.share);
 const displayUserName = $derived(userName || t.defaultAuthor);
 
 function swatchName(swatch: { name: string; nameEn: string }): string {
@@ -237,6 +247,17 @@ let attachmentBusy = $state(false);
 let attachmentInputEl = $state<HTMLInputElement | null>(null);
 let attachmentDownloadingId = $state<string | null>(null);
 let fileDragActive = $state(false);
+let shareOpen = $state(false);
+let shareLoading = $state(false);
+let shareBusy = $state<ShareBusy>(null);
+let shareEnabled = $state(false);
+let shareUrl = $state("");
+let shareError = $state("");
+let shareNotice = $state("");
+let shareCopied = $state(false);
+let shareDialogEl = $state<HTMLDivElement | null>(null);
+let shareTriggerEl = $state<HTMLButtonElement | null>(null);
+let shareInputEl = $state<HTMLInputElement | null>(null);
 
 let paneEl = $state<HTMLElement>();
 let editorEl = $state<HTMLDivElement>();
@@ -290,6 +311,7 @@ let saveInFlight: Promise<void> | null = null;
 let autoSaveTimer: number | null = null;
 let imageAnchorBlock: HTMLElement | null = null;
 let imageTargetRange: Range | null = null;
+let shareCopyTimer: number | null = null;
 
 let currentSnapshot = $derived(
 	makeSnapshot(contentHtml, title, entryDate, weather, folderValue, paperColor),
@@ -2742,6 +2764,205 @@ function save(): void {
 	void persistEntry(false);
 }
 
+function applySharePayload(data: SharePayload | null): void {
+	shareEnabled = Boolean(data?.enabled);
+	if (!shareEnabled) {
+		shareUrl = "";
+		return;
+	}
+	const fallbackPath = data?.token ? `/share/${data.token}` : "";
+	const path = data?.path || fallbackPath;
+	shareUrl = data?.url || (path ? `${window.location.origin}${path}` : "");
+	if (!shareUrl) shareEnabled = false;
+}
+
+async function loadShareState(): Promise<void> {
+	const id = savedId;
+	shareLoading = true;
+	shareError = "";
+	if (!id) {
+		shareEnabled = false;
+		shareUrl = "";
+		shareLoading = false;
+		return;
+	}
+	try {
+		const response = await fetch(`/api/entries/${encodeURIComponent(id)}/share`, {
+			credentials: "same-origin",
+			headers: { accept: "application/json" },
+		});
+		if (response.status === 401) {
+			window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+			return;
+		}
+		const data = (await response.json().catch(() => null)) as SharePayload | null;
+		if (!response.ok || !data?.ok) {
+			throw new Error(data?.error ?? shareT.requestFailed);
+		}
+		applySharePayload(data);
+	} catch (error) {
+		shareError = error instanceof TypeError ? shareT.requestFailed : error instanceof Error ? error.message : shareT.requestFailed;
+	} finally {
+		if (id === savedId) shareLoading = false;
+	}
+}
+
+function openShare(): void {
+	if (shareOpen) return;
+	paperMenuOpen = false;
+	folderMenuOpen = false;
+	weatherMenuOpen = false;
+	blockMenuOpen = false;
+	blockInsertOpen = false;
+	toolbarVisible = false;
+	shareError = "";
+	shareNotice = "";
+	shareCopied = false;
+	shareEnabled = false;
+	shareUrl = "";
+	shareOpen = true;
+	void loadShareState();
+	void tick().then(() => shareDialogEl?.focus());
+}
+
+function closeShare(): void {
+	if (shareBusy) return;
+	shareOpen = false;
+	shareError = "";
+	shareNotice = "";
+	shareCopied = false;
+	if (shareCopyTimer !== null) {
+		clearTimeout(shareCopyTimer);
+		shareCopyTimer = null;
+	}
+	void tick().then(() => shareTriggerEl?.focus());
+}
+
+async function createShareLink(regenerate = false): Promise<void> {
+	if (shareBusy) return;
+	if (regenerate && !window.confirm(shareT.regenerateConfirm)) return;
+	shareError = "";
+	shareNotice = "";
+	shareCopied = false;
+	if (!savedId || dirty) {
+		shareBusy = "save";
+		clearAutoSaveTimer();
+		await persistEntry(false);
+		if (saveFailed || !savedId) {
+			shareBusy = null;
+			shareError = saveMessage?.kind === "error" ? saveMessage.text : shareT.saveFailed;
+			return;
+		}
+	}
+	const id = savedId;
+	if (!id) {
+		shareBusy = null;
+		return;
+	}
+	shareBusy = regenerate ? "regenerate" : "create";
+	try {
+		const response = await fetch(`/api/entries/${encodeURIComponent(id)}/share`, {
+			method: "POST",
+			credentials: "same-origin",
+			headers: { "content-type": "application/json", accept: "application/json" },
+			body: JSON.stringify({ regenerate }),
+		});
+		if (response.status === 401) {
+			window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+			return;
+		}
+		const data = (await response.json().catch(() => null)) as SharePayload | null;
+		if (!response.ok || !data?.ok) {
+			throw new Error(data?.error ?? shareT.requestFailed);
+		}
+		applySharePayload(data);
+	} catch (error) {
+		shareError = error instanceof TypeError ? shareT.requestFailed : error instanceof Error ? error.message : shareT.requestFailed;
+	} finally {
+		shareBusy = null;
+	}
+}
+
+async function disableShare(): Promise<void> {
+	if (shareBusy || !savedId) return;
+	if (!window.confirm(shareT.disableConfirm)) return;
+	shareError = "";
+	shareNotice = "";
+	shareCopied = false;
+	shareBusy = "disable";
+	try {
+		const response = await fetch(`/api/entries/${encodeURIComponent(savedId)}/share`, {
+			method: "DELETE",
+			credentials: "same-origin",
+			headers: { accept: "application/json" },
+		});
+		if (response.status === 401) {
+			window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+			return;
+		}
+		const data = (await response.json().catch(() => null)) as SharePayload | null;
+		if (!response.ok || !data?.ok) {
+			throw new Error(data?.error ?? shareT.requestFailed);
+		}
+		applySharePayload(data);
+		shareNotice = shareT.disabled;
+	} catch (error) {
+		shareError = error instanceof TypeError ? shareT.requestFailed : error instanceof Error ? error.message : shareT.requestFailed;
+	} finally {
+		shareBusy = null;
+	}
+}
+
+async function copyShareLink(): Promise<void> {
+	if (!shareUrl) return;
+	let copied = false;
+	try {
+		if (navigator.clipboard?.writeText) {
+			await navigator.clipboard.writeText(shareUrl);
+			copied = true;
+		}
+	} catch {
+		copied = false;
+	}
+	if (!copied) {
+		try {
+			shareInputEl?.focus();
+			shareInputEl?.select();
+			copied = document.execCommand("copy");
+		} catch {
+			copied = false;
+		}
+	}
+	shareCopied = copied;
+	shareError = copied ? "" : shareT.copyFailed;
+	if (copied) {
+		if (shareCopyTimer !== null) clearTimeout(shareCopyTimer);
+		shareCopyTimer = window.setTimeout(() => {
+			shareCopied = false;
+			shareCopyTimer = null;
+		}, 1800);
+	}
+}
+
+function handleShareDialogKeydown(event: KeyboardEvent): void {
+	if (event.key !== "Tab") return;
+	const focusable = Array.from(
+		shareDialogEl?.querySelectorAll<HTMLElement>(
+			'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+		) ?? [],
+	).filter((element) => element.offsetParent !== null);
+	if (focusable.length === 0) return;
+	const first = focusable[0];
+	const last = focusable[focusable.length - 1];
+	if (event.shiftKey && (document.activeElement === first || document.activeElement === shareDialogEl)) {
+		event.preventDefault();
+		last.focus();
+	} else if (!event.shiftKey && document.activeElement === last) {
+		event.preventDefault();
+		first.focus();
+	}
+}
+
 $effect(() => {
 	const snapshot = currentSnapshot;
 	if (!editorReady) return;
@@ -2801,6 +3022,10 @@ function handleKeydown(event: KeyboardEvent): void {
 	if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
 		event.preventDefault();
 		save();
+		return;
+	}
+	if (event.key === "Escape" && shareOpen) {
+		closeShare();
 		return;
 	}
 	if (event.key === "Escape" && paperMenuOpen) {
@@ -2926,6 +3151,7 @@ onMount(() => {
 		window.removeEventListener("resize", handleViewportChange);
 		window.removeEventListener("online", handleOnline);
 		clearAutoSaveTimer();
+		if (shareCopyTimer !== null) clearTimeout(shareCopyTimer);
 		if (updateFrame !== null) cancelAnimationFrame(updateFrame);
 		if (outlineFrame !== null) cancelAnimationFrame(outlineFrame);
 	};
@@ -2946,6 +3172,26 @@ onMount(() => {
 			</div>
 		</div>
 		<div class="editor-topbar__right">
+			<button
+				type="button"
+				class="share-trigger"
+				class:share-trigger--active={shareOpen || shareEnabled}
+				bind:this={shareTriggerEl}
+				title={shareT.triggerTitle}
+				aria-label={shareT.triggerTitle}
+				aria-haspopup="dialog"
+				aria-expanded={shareOpen}
+				aria-controls={shareOpen ? "share-dialog" : undefined}
+				onclick={openShare}
+			>
+				<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<circle cx="15" cy="4.5" r="2.1"></circle>
+					<circle cx="4.8" cy="10" r="2.1"></circle>
+					<circle cx="15" cy="15.5" r="2.1"></circle>
+					<path d="m6.6 9.05 6.4-3.4M6.6 10.95l6.4 3.4"></path>
+				</svg>
+				<span>{shareT.trigger}</span>
+			</button>
 			{#if lastSavedAt}
 				<span class="editor-saved-time">{t.lastSaved.replace("{time}", formatDateTime(lastSavedAt, locale))}</span>
 			{/if}
@@ -3880,5 +4126,125 @@ onMount(() => {
 			</svg>
 			<span>{imageBusy ? t.imageUploading : t.imageAdd}</span>
 		</button>
+	{/if}
+
+	{#if shareOpen}
+		<div
+			class="share-backdrop"
+			role="presentation"
+			onclick={(event) => {
+				if (event.target === event.currentTarget) closeShare();
+			}}
+		>
+			<div
+				class="share-dialog"
+				id="share-dialog"
+				bind:this={shareDialogEl}
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="share-dialog-title"
+				tabindex="-1"
+				onkeydown={handleShareDialogKeydown}
+			>
+				<header class="share-dialog__head">
+					<div class="share-dialog__heading">
+						<span class="share-dialog__kicker">{shareT.publicBadge}</span>
+						<h2 id="share-dialog-title">{shareT.dialogTitle}</h2>
+					</div>
+					<button
+						type="button"
+						class="share-dialog__close"
+						title={shareT.close}
+						aria-label={shareT.close}
+						disabled={shareBusy !== null}
+						onclick={closeShare}
+					>×</button>
+				</header>
+
+				{#if shareLoading}
+					<p class="share-dialog__loading" role="status">{shareT.loading}</p>
+				{:else if shareEnabled && shareUrl}
+					<p class="share-dialog__lead">{shareT.dialogLeadReadOnly}</p>
+					<div class="share-status">
+						<span class="share-status__dot" aria-hidden="true"></span>
+						<div class="share-status__copy">
+							<strong>{shareT.activeTitle}</strong>
+							<p>{shareT.activeHint}</p>
+						</div>
+						<span class="share-status__badge">{shareT.activeBadge}</span>
+					</div>
+					<label class="share-link-label" for="share-link-input">{shareT.linkLabel}</label>
+					<div class="share-link-row">
+						<input
+							id="share-link-input"
+							bind:this={shareInputEl}
+							class="share-link-input"
+							type="text"
+							readonly
+							value={shareUrl}
+							onfocus={(event) => event.currentTarget.select()}
+						/>
+						<button type="button" class="btn btn--small btn--primary share-copy-btn" onclick={copyShareLink}>
+							{shareCopied ? shareT.copied : shareT.copy}
+						</button>
+					</div>
+					<div class="share-dialog__actions">
+						<a class="btn btn--small btn--ghost" href={shareUrl} target="_blank" rel="noopener noreferrer">
+							{shareT.open} ↗
+						</a>
+						<button
+							type="button"
+							class="btn btn--small btn--ghost"
+							disabled={shareBusy !== null}
+							onclick={() => createShareLink(true)}
+						>
+							{shareBusy === "regenerate" ? shareT.regenerating : shareT.regenerate}
+						</button>
+						<button
+							type="button"
+							class="btn btn--small share-disable-btn"
+							disabled={shareBusy !== null}
+							onclick={disableShare}
+						>
+							{shareBusy === "disable" ? shareT.disabling : shareT.disable}
+						</button>
+					</div>
+				{:else}
+					<p class="share-dialog__lead">{shareT.dialogLead}</p>
+					<div class="share-off">
+						<span class="share-off__icon" aria-hidden="true">
+							<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M10 2.8 3.5 5.4v4.4c0 3.6 2.5 6.3 6.5 7.4 4-1.1 6.5-3.8 6.5-7.4V5.4L10 2.8Z"></path>
+								<path d="M7.7 10.1 9.3 11.7 12.6 8.4"></path>
+							</svg>
+						</span>
+						<p>{shareT.disabledNote}</p>
+					</div>
+					{#if !savedId || dirty}
+						<p class="share-dialog__hint">{shareT.needsSave}</p>
+					{/if}
+					<div class="share-dialog__actions">
+						<button type="button" class="btn btn--small btn--ghost" disabled={shareBusy !== null} onclick={closeShare}>
+							{shareT.close}
+						</button>
+						<button
+							type="button"
+							class="btn btn--small btn--primary"
+							disabled={shareBusy !== null}
+							onclick={() => createShareLink(false)}
+						>
+							{shareBusy === "save" ? t.saving : shareBusy === "create" ? shareT.creating : !savedId || dirty ? shareT.saveAndCreate : shareT.create}
+						</button>
+					</div>
+				{/if}
+
+				{#if shareError}
+					<p class="share-dialog__error" role="alert">{shareError}</p>
+				{/if}
+				{#if shareNotice}
+					<p class="share-dialog__notice" role="status">{shareNotice}</p>
+				{/if}
+			</div>
+		</div>
 	{/if}
 </div>

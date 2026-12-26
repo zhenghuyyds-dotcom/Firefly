@@ -4,6 +4,7 @@ import "@/styles/beautify.css";
 import "@/styles/electric-brand.css";
 import "@/styles/acid-squares-global.css";
 import "@/styles/block-command.css";
+import "@/styles/share.css";
 import SiteAcidBackdrop from "@/components/SiteAcidBackdrop";
 import PixelTrailLayer from "@/components/PixelTrailLayer";
 import BrandMark from "@/components/BrandMark";
@@ -18,9 +19,10 @@ interface Props {
 	user?: HeaderUser;
 	active?: "home" | "about" | "studio" | "login" | "";
 	bodyClass?: string;
+	noindex?: boolean;
 }
 
-const { title, user = null, active = "", bodyClass = "" } = Astro.props;
+const { title, user = null, active = "", bodyClass = "", noindex = false } = Astro.props;
 const locale = getLocaleFromRequest(Astro.request);
 const t = getDictionary(locale);
 const description = Astro.props.description ?? t.layout.defaultDescription;
@@ -38,6 +40,8 @@ const favicon = locale === "zh" ? "/favicon-zh.svg" : "/favicon-en.svg";
 		<meta name="generator" content={Astro.generator} />
 		<title>{fullTitle}</title>
 		<meta name="description" content={description} />
+		{noindex && <meta name="robots" content="noindex, nofollow, noarchive" />}
+		{noindex && <meta name="referrer" content="no-referrer" />}
 		<meta name="theme-color" content="#f5f0e6" />
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content={siteName} />

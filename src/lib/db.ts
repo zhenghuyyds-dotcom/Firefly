@@ -128,6 +128,15 @@ CREATE TABLE IF NOT EXISTS attachment_blobs (
   data BLOB NOT NULL,
   PRIMARY KEY (attachment_id, chunk_index)
 );
+
+CREATE TABLE IF NOT EXISTS entry_shares (
+  entry_id INTEGER PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
+  token TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_entry_shares_token ON entry_shares(token);
 `;
 
 export function getRuntimeEnv(): { DB: D1Database; SETUP_CODE?: string } {
