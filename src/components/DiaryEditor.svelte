@@ -13,6 +13,13 @@ import {
 	normalizeHexColor,
 	PAPER_COLORS,
 } from "@/lib/palette";
+import {
+	convertPastedHtml,
+	normalizeCssColor,
+	plainTextToEditorHtml,
+	plainTextToInlineHtml,
+	safeLinkHref,
+} from "@/lib/pasted-html";
 
 type EditorEntry = {
 	public_id: string;
@@ -57,6 +64,19 @@ const TOP_LEVEL_BLOCK_TAGS = new Set([
 	"HR",
 	"TABLE",
 	"FIGURE",
+]);
+const REMOVABLE_EMPTY_BLOCK_TAGS = new Set([
+	"P",
+	"DIV",
+	"H1",
+	"H2",
+	"H3",
+	"H4",
+	"H5",
+	"H6",
+	"BLOCKQUOTE",
+	"UL",
+	"OL",
 ]);
 
 let {
@@ -247,20 +267,6 @@ let editorPaperStyle = $derived(
 	`${editorPaperVars};background-color:${paperColor};background-image:radial-gradient(${paperRule} 1px, transparent 1px);background-size:25px 25px;color:${paperInk}`,
 );
 
-function colorToHex(value: string): string | null {
-	const trimmed = value.trim();
-	if (!trimmed) return null;
-	if (trimmed.startsWith("#")) return normalizeHexColor(trimmed);
-	const match = trimmed.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
-	if (!match) return null;
-	const parts = [match[1], match[2], match[3]].map((part) =>
-		Math.max(0, Math.min(255, Number(part)))
-			.toString(16)
-			.padStart(2, "0"),
-	);
-	return `#${parts.join("")}`;
-}
-
 function normalizeTopLevelBlocks(root: HTMLElement): void {
 	const fragment = document.createDocumentFragment();
 	let inlineNodes: Node[] = [];
@@ -282,6 +288,12 @@ function normalizeTopLevelBlocks(root: HTMLElement): void {
 			TOP_LEVEL_BLOCK_TAGS.has((child as HTMLElement).tagName)
 		) {
 			flushInline();
+			if (
+				REMOVABLE_EMPTY_BLOCK_TAGS.has((child as HTMLElement).tagName) &&
+				!nodeHasVisibleContent(child)
+			) {
+				continue;
+			}
 			fragment.appendChild(child);
 		} else if (child.nodeType === Node.TEXT_NODE && !(child.textContent || "").trim()) {
 			if (inlineNodes.length) inlineNodes.push(child);
@@ -344,17 +356,23 @@ function normalizeEditorHtml(root: HTMLElement): string {
 			const width = Number.parseInt(element.dataset.width ?? "", 10);
 			if (Number.isFinite(width) && width >= 12 && width <= 100) parts.push(`width:${width}%`);
 		}
-		const color = colorToHex(element.style.color);
+		const color = normalizeCssColor(element.style.color);
 		if (color) parts.push(`color:${color}`);
-		const background = colorToHex(element.style.backgroundColor);
+		const background = normalizeCssColor(element.style.backgroundColor);
 		if (background) parts.push(`background-color:${background}`);
 		const fontFamily = element.style.fontFamily.trim();
 		if (fontFamily && SAFE_FONT_FAMILY_RE.test(fontFamily)) parts.push(`font-family:${fontFamily}`);
-		const fontWeight = element.style.fontWeight.trim();
-		if (fontWeight) parts.push(`font-weight:${fontWeight}`);
-		const fontStyle = element.style.fontStyle.trim();
-		if (fontStyle) parts.push(`font-style:${fontStyle}`);
-		const textDecoration = element.style.textDecoration.trim();
+		const fontWeight = element.style.fontWeight.trim().toLowerCase();
+		if (/^(normal|bold|bolder|lighter|[1-9]00)$/.test(fontWeight)) parts.push(`font-weight:${fontWeight}`);
+		const fontStyle = element.style.fontStyle.trim().toLowerCase();
+		if (/^(normal|italic|oblique)$/.test(fontStyle)) parts.push(`font-style:${fontStyle}`);
+		const decorationRaw = (element.style.textDecorationLine || element.style.textDecoration || "").toLowerCase();
+		const hasUnderline = decorationRaw.includes("underline");
+		const hasLineThrough = decorationRaw.includes("line-through");
+		let textDecoration = "";
+		if (hasUnderline && hasLineThrough) textDecoration = "underline line-through";
+		else if (hasUnderline) textDecoration = "underline";
+		else if (hasLineThrough) textDecoration = "line-through";
 		if (textDecoration) parts.push(`text-decoration:${textDecoration}`);
 		if (parts.length) element.setAttribute("style", parts.join(";"));
 		else element.removeAttribute("style");
@@ -1779,6 +1797,117 @@ function placeCaretAtStart(node: Node): void {
 	savedRange = range.cloneRange();
 }
 
+function nodeHasVisibleContent(node: Node): boolean {
+	if ((node.textContent || "").replace(/\u200b/g, "").trim()) return true;
+	if (node instanceof Element || node instanceof DocumentFragment) {
+		return Boolean(
+			node.querySelector(
+				'img, video, audio, iframe, hr, input[type="checkbox"], table, figure, svg, canvas',
+			),
+		);
+	}
+	return false;
+}
+
+function insertImportedHtml(html: string): boolean {
+	if (!editorEl) return false;
+	const selection = window.getSelection();
+	if (!selection || selection.rangeCount === 0) return false;
+	const range = selection.getRangeAt(0);
+	if (!editorEl.contains(range.commonAncestorContainer)) return false;
+	const template = document.createElement("template");
+	template.innerHTML = html;
+	const fragment = template.content;
+	if (!fragment.childNodes.length) return false;
+	const pastedNodes = Array.from(fragment.childNodes);
+	const hasBlock = pastedNodes.some(
+		(node) => node.nodeType === Node.ELEMENT_NODE && TOP_LEVEL_BLOCK_TAGS.has((node as HTMLElement).tagName),
+	);
+
+	if (!hasBlock) {
+		let inserted = false;
+		try {
+			inserted = document.execCommand("insertHTML", false, html);
+		} catch {
+			inserted = false;
+		}
+		if (!inserted) {
+			range.deleteContents();
+			const last = fragment.lastChild;
+			range.insertNode(fragment);
+			if (last) {
+				const nextRange = document.createRange();
+				nextRange.setStartAfter(last);
+				nextRange.collapse(true);
+				selection.removeAllRanges();
+				selection.addRange(nextRange);
+				savedRange = nextRange.cloneRange();
+			}
+		} else {
+			savedRange = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : savedRange;
+		}
+		return true;
+	}
+
+	if (!range.collapsed) range.deleteContents();
+	const block = closestTopLevelBlock(range.startContainer);
+	if (block && ["P", "H1", "H2", "H3", "H4", "H5", "H6"].includes(block.tagName)) {
+		const tailRange = document.createRange();
+		tailRange.setStart(range.startContainer, range.startOffset);
+		tailRange.setEnd(block, block.childNodes.length);
+		const tailFragment = tailRange.extractContents();
+		const parent = block.parentNode;
+		if (!parent) return false;
+		const nextSibling = block.nextSibling;
+		const keepTail = nodeHasVisibleContent(tailFragment);
+		if (!nodeHasVisibleContent(block)) block.remove();
+		for (const node of pastedNodes) parent.insertBefore(node, nextSibling);
+		let caretTarget: Node | null = pastedNodes[pastedNodes.length - 1] ?? null;
+		if (keepTail) {
+			const tailBlock = block.cloneNode(false) as HTMLElement;
+			tailBlock.replaceChildren(tailFragment);
+			parent.insertBefore(tailBlock, nextSibling);
+			caretTarget = tailBlock;
+			placeCaretAtStart(tailBlock);
+		} else if (caretTarget) {
+			if (caretTarget.nodeType === Node.TEXT_NODE) {
+				const nextRange = document.createRange();
+				nextRange.setStartAfter(caretTarget);
+				nextRange.collapse(true);
+				selection.removeAllRanges();
+				selection.addRange(nextRange);
+				savedRange = nextRange.cloneRange();
+			} else {
+				placeCaretAtEnd(caretTarget);
+			}
+		}
+		normalizeTopLevelBlocks(editorEl);
+		return true;
+	}
+
+	if (!block) {
+		const last = fragment.lastChild;
+		range.insertNode(fragment);
+		if (last && last.parentNode === editorEl) {
+			const nextRange = document.createRange();
+			nextRange.setStartAfter(last);
+			nextRange.collapse(true);
+			selection.removeAllRanges();
+			selection.addRange(nextRange);
+			savedRange = nextRange.cloneRange();
+		}
+		return true;
+	}
+
+	let inserted = false;
+	try {
+		inserted = document.execCommand("insertHTML", false, html);
+	} catch {
+		inserted = false;
+	}
+	return inserted;
+}
+
 function toggleTaskList(): void {
 	if (!restoreSelection() || !editorEl) return;
 	const selection = window.getSelection();
@@ -1926,6 +2055,16 @@ function handleEditorClick(event: MouseEvent): void {
 		void handleAttachmentDownload(event, attachmentLink);
 		return;
 	}
+	const contentLink = target?.closest<HTMLAnchorElement>("a[href]");
+	if (contentLink && editorEl?.contains(contentLink)) {
+		const href = safeLinkHref(contentLink.getAttribute("href"));
+		if (href) {
+			event.preventDefault();
+			if (href.startsWith("/")) window.location.assign(href);
+			else window.open(href, "_blank", "noopener,noreferrer");
+			return;
+		}
+	}
 	if (target instanceof HTMLInputElement && target.type === "checkbox") {
 		event.stopPropagation();
 		if (target.checked) target.setAttribute("checked", "");
@@ -1980,18 +2119,34 @@ async function handlePaste(event: ClipboardEvent): Promise<void> {
 		if (attachmentFiles.length) await uploadAttachments(attachmentFiles);
 		return;
 	}
+	const html = event.clipboardData?.getData("text/html") ?? "";
 	const text = event.clipboardData?.getData("text/plain") ?? "";
-	if (!text) return;
+	if (!html.trim() && !text) return;
 	if (!restoreSelection()) {
 		if (!editorEl) return;
 		editorEl.focus();
 	}
-	const lines = text.replace(/\r\n?/g, "\n").split("\n");
-	document.execCommand("styleWithCSS", false, false);
-	lines.forEach((line, index) => {
-		if (index > 0) document.execCommand("insertParagraph");
-		if (line) document.execCommand("insertText", false, line);
-	});
+	const selection = window.getSelection();
+	const anchorNode = selection?.anchorNode ?? null;
+	const anchorElement = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
+	const inCodeBlock = Boolean(anchorElement?.closest("pre") && editorEl?.contains(anchorElement));
+	if (inCodeBlock) {
+		document.execCommand("styleWithCSS", false, false);
+		document.execCommand("insertText", false, text.replace(/\r\n?/g, "\n"));
+		afterFormat();
+		return;
+	}
+
+	const normalizedText = text.replace(/\r\n?/g, "\n");
+	const importedHtml = html.trim() ? convertPastedHtml(html) : "";
+	const insertionHtml =
+		importedHtml ||
+		(normalizedText.includes("\n")
+			? plainTextToEditorHtml(normalizedText)
+			: plainTextToInlineHtml(normalizedText));
+	if (!insertionHtml) return;
+
+	insertImportedHtml(insertionHtml);
 	afterFormat();
 }
 

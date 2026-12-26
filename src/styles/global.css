@@ -2126,9 +2126,6 @@ kbd {
 	font-weight: 900;
 	line-height: 1.35;
 	letter-spacing: -0.02em;
-	padding-bottom: 0.25em;
-	border-bottom: 2px solid currentColor;
-	width: fit-content;
 	max-width: 100%;
 }
 
