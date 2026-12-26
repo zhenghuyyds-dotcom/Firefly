@@ -7944,8 +7944,9 @@ html[data-theme="dark"] .folder-delete-confirm {
 .outline-fab {
 	display: none;
 	position: fixed;
-	right: 22px;
-	bottom: 78px;
+	left: 22px;
+	right: auto;
+	bottom: 22px;
 	z-index: 65;
 	align-items: center;
 	gap: 7px;
@@ -8048,8 +8049,9 @@ html[data-theme="dark"] .folder-delete-confirm {
 	}
 
 	.outline-fab {
-		right: 14px;
-		bottom: 68px;
+		left: 14px;
+		right: auto;
+		bottom: 16px;
 	}
 
 	.editor-outline--open ~ .outline-fab,
