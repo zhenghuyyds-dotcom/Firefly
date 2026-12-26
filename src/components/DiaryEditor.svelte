@@ -278,6 +278,9 @@ let blockRailNested = $state(false);
 let blockRailEl = $state<HTMLDivElement | null>(null);
 let blockContainerEl: HTMLElement | null = null;
 let blockMenuOpen = $state(false);
+let blockMenuEl = $state<HTMLDivElement | null>(null);
+let blockMenuTop = $state<number | null>(null);
+let blockMenuLeft = $state<number | null>(null);
 let blockInsertOpen = $state(false);
 let blockInsertQuery = $state("");
 let blockInsertActive = $state(0);
@@ -291,9 +294,12 @@ let blockInsertMenuTop = $state<number | null>(null);
 let blockInsertMenuLeft = $state<number | null>(null);
 let blockInsertMenuMaxHeight = $state<number | null>(null);
 let draggingBlockIndex = $state(-1);
+let draggingBlockContainerEl: HTMLElement | null = null;
 let dropTargetIndex = $state(-1);
 let dropPosition = $state<DropPosition | null>(null);
 let dropIndicatorTop = $state(0);
+let dropIndicatorLeft = $state(72);
+let dropIndicatorRight = $state(22);
 let outlineItems = $state<OutlineItem[]>([]);
 let outlineActiveIndex = $state(-1);
 let outlineOpen = $state(false);
@@ -1551,15 +1557,16 @@ async function submitBlockInsertUrl(event: Event): Promise<void> {
 }
 
 function duplicateActiveBlock(): void {
-	if (!editorEl || blockIndex < 0 || blockRailNested) return;
-	const node = topLevelBlocks()[blockIndex];
+	if (!editorEl || blockIndex < 0) return;
+	const container = activeBlockContainer() ?? editorEl;
+	const node = blocksForContainer(container)[blockIndex];
 	if (!node) return;
 	const clone = node.cloneNode(true) as HTMLElement;
 	node.after(clone);
 	blockMenuOpen = false;
 	closeBlockInsertMenu();
 	refreshFromEditor();
-	updateBlockRailForIndex(blockIndexForNode(clone));
+	updateBlockRailForIndex(blockIndexForNode(clone), container);
 	placeCaretAtEnd(clone);
 }
 
@@ -1591,11 +1598,10 @@ function updateBlockRailForIndex(index: number, container: HTMLElement | null = 
 	blockRailTop = Math.round(blockRect.top - paneRect.top + 2);
 	blockRailNested = validContainer !== editorEl;
 	if (blockRailNested) {
-		const addWidth =
-			blockRailEl?.querySelector<HTMLElement>(".block-rail__add")?.getBoundingClientRect().width ||
-			(window.matchMedia("(max-width: 720px)").matches ? 21 : 24);
-		const gap = window.matchMedia("(max-width: 720px)").matches ? 6 : 8;
-		blockRailLeft = Math.max(4, Math.round(blockRect.left - paneRect.left - addWidth - gap));
+		const compact = window.matchMedia("(max-width: 720px)").matches;
+		const railWidth = blockRailEl?.offsetWidth || (compact ? 42 : 50);
+		const gutter = compact ? 6 : 8;
+		blockRailLeft = Math.max(4, Math.round(blockRect.left - paneRect.left - railWidth - gutter));
 	} else {
 		blockRailLeft = 12;
 	}
@@ -1901,16 +1907,50 @@ function togglePaperMenu(): void {
 	}
 }
 
-function toggleBlockMenu(): void {
-	if (blockIndex < 0 || blockRailNested || draggingBlockIndex >= 0) return;
-	closeBlockInsertMenu();
-	blockMenuOpen = !blockMenuOpen;
-	if (blockMenuOpen) {
-		folderMenuOpen = false;
-		paperMenuOpen = false;
-		closeWeatherMenu();
-		updateBlockRailForIndex(blockIndex);
+function fitBlockMenu(): void {
+	if (!blockMenuOpen || !blockMenuEl || !paneEl) return;
+	const paneRect = paneEl.getBoundingClientRect();
+	const naturalHeight = blockMenuEl.scrollHeight + 4;
+	const menuWidth = blockMenuEl.offsetWidth;
+	const margin = 12;
+	const baseLeft = blockRailNested ? blockRailLeft + 34 : 44;
+	const maxViewportRight = window.innerWidth - margin;
+	let nextLeft = baseLeft;
+	if (paneRect.left + nextLeft + menuWidth > maxViewportRight) {
+		nextLeft = Math.max(margin - paneRect.left, maxViewportRight - menuWidth - paneRect.left);
 	}
+	blockMenuLeft = Math.abs(nextLeft - baseLeft) > 0.5 ? Math.round(nextLeft) : null;
+	const defaultTop = blockRailTop + 34;
+	const defaultViewportTop = paneRect.top + defaultTop;
+	const availableBelow = window.innerHeight - defaultViewportTop - margin;
+	const railViewportTop = paneRect.top + blockRailTop;
+	const availableAbove = railViewportTop - 8 - margin;
+	if (availableBelow >= naturalHeight) {
+		blockMenuTop = null;
+		return;
+	}
+	if (availableAbove > availableBelow) {
+		blockMenuTop = Math.max(margin - paneRect.top, blockRailTop - 8 - naturalHeight);
+		return;
+	}
+	blockMenuTop = null;
+}
+
+function toggleBlockMenu(): void {
+	if (blockIndex < 0 || draggingBlockIndex >= 0) return;
+	closeBlockInsertMenu();
+	if (blockMenuOpen) {
+		blockMenuOpen = false;
+		return;
+	}
+	blockMenuTop = null;
+	blockMenuLeft = null;
+	blockMenuOpen = true;
+	folderMenuOpen = false;
+	paperMenuOpen = false;
+	closeWeatherMenu();
+	updateBlockRailForIndex(blockIndex, activeBlockContainer());
+	void tick().then(fitBlockMenu);
 }
 
 function closeWeatherMenu(returnFocus = false): void {
@@ -2015,43 +2055,44 @@ function handleWeatherFocusOut(event: FocusEvent): void {
 }
 
 function moveActiveBlock(delta: number): void {
-	if (blockRailNested) return;
-	const blocks = topLevelBlocks();
+	if (!editorEl) return;
+	const container = activeBlockContainer() ?? editorEl;
+	const blocks = blocksForContainer(container);
 	const from = blockIndex;
 	const target = from + delta;
-	if (!editorEl || from < 0 || target < 0 || target >= blocks.length) return;
+	if (from < 0 || target < 0 || target >= blocks.length) return;
 	const node = blocks[from];
 	const targetNode = blocks[target];
-	editorEl.insertBefore(node, delta < 0 ? targetNode : targetNode.nextSibling);
-	refreshFromEditor();
-	const nextIndex = blockIndexForNode(node);
+	container.insertBefore(node, delta < 0 ? targetNode : targetNode.nextSibling);
 	blockMenuOpen = false;
 	closeBlockInsertMenu();
-	updateBlockRailForIndex(nextIndex);
+	refreshFromEditor();
+	updateBlockRailForIndex(blockIndexForNode(node), container);
 }
 
 function deleteActiveBlock(): void {
-	if (!editorEl || blockIndex < 0 || blockRailNested) return;
-	const blocks = topLevelBlocks();
+	if (!editorEl || blockIndex < 0) return;
+	const container = activeBlockContainer() ?? editorEl;
+	const blocks = blocksForContainer(container);
 	const node = blocks[blockIndex];
 	if (!node) return;
 	blockMenuOpen = false;
 	closeBlockInsertMenu();
 	if (blocks.length <= 1) {
-		editorEl.innerHTML = "<p><br></p>";
+		container.innerHTML = "<p><br></p>";
 		refreshFromEditor();
-		const paragraph = editorEl.firstElementChild;
+		const paragraph = container.firstElementChild;
 		if (paragraph) placeCaretAtStart(paragraph);
-		updateBlockRailForIndex(0);
+		updateBlockRailForIndex(0, container);
 		return;
 	}
 	const nextIndex = Math.min(blockIndex, blocks.length - 2);
 	node.remove();
 	refreshFromEditor();
-	const remaining = topLevelBlocks();
+	const remaining = blocksForContainer(container);
 	const target = remaining[nextIndex];
 	if (target) placeCaretAtStart(target);
-	updateBlockRailForIndex(nextIndex);
+	updateBlockRailForIndex(nextIndex, container);
 }
 
 function insertParagraphAfterActive(): void {
@@ -2070,10 +2111,16 @@ function insertParagraphAfterActive(): void {
 }
 
 function handleBlockDragStart(event: DragEvent): void {
-	if (blockIndex < 0 || blockRailNested || draggingBlockIndex >= 0) {
+	if (blockIndex < 0 || draggingBlockIndex >= 0) {
 		event.preventDefault();
 		return;
 	}
+	const container = activeBlockContainer();
+	if (!container || !blocksForContainer(container)[blockIndex]) {
+		event.preventDefault();
+		return;
+	}
+	draggingBlockContainerEl = container;
 	draggingBlockIndex = blockIndex;
 	blockMenuOpen = false;
 	closeBlockInsertMenu();
@@ -2095,13 +2142,22 @@ function handleEditorDragOver(event: DragEvent): void {
 	if (draggingBlockIndex < 0 || !editorEl) return;
 	event.preventDefault();
 	if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-	const target = closestTopLevelBlock(event.target as Node | null);
+	const dragContainer =
+		draggingBlockContainerEl && editorEl.contains(draggingBlockContainerEl)
+			? draggingBlockContainerEl
+			: null;
+	if (!dragContainer) {
+		dropTargetIndex = -1;
+		dropPosition = null;
+		return;
+	}
+	const target = closestBlockInContainer(dragContainer, event.target as Node | null);
 	if (!target) {
 		dropTargetIndex = -1;
 		dropPosition = null;
 		return;
 	}
-	const index = blockIndexForNode(target);
+	const index = blocksForContainer(dragContainer).indexOf(target);
 	if (index < 0) return;
 	const rect = target.getBoundingClientRect();
 	const position: DropPosition = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
@@ -2111,6 +2167,15 @@ function handleEditorDragOver(event: DragEvent): void {
 	dropIndicatorTop = Math.round(
 		(position === "before" ? rect.top - 2 : rect.bottom + 2) - (paneRect?.top ?? 0),
 	);
+	if (paneRect && dragContainer !== editorEl) {
+		const containerRect = dragContainer.getBoundingClientRect();
+		const padLeft = Number.parseFloat(getComputedStyle(dragContainer).paddingLeft) || 0;
+		dropIndicatorLeft = Math.round(Math.max(0, containerRect.left - paneRect.left + padLeft));
+		dropIndicatorRight = Math.round(Math.max(8, paneRect.right - containerRect.right));
+	} else {
+		dropIndicatorLeft = 72;
+		dropIndicatorRight = 22;
+	}
 }
 
 function handleEditorDragLeave(event: DragEvent): void {
@@ -2123,9 +2188,12 @@ function handleEditorDragLeave(event: DragEvent): void {
 
 function resetBlockDrag(): void {
 	draggingBlockIndex = -1;
+	draggingBlockContainerEl = null;
 	dropTargetIndex = -1;
 	dropPosition = null;
 	dropIndicatorTop = 0;
+	dropIndicatorLeft = 72;
+	dropIndicatorRight = 22;
 }
 
 async function handleEditorDrop(event: DragEvent): Promise<void> {
@@ -2147,25 +2215,26 @@ async function handleEditorDrop(event: DragEvent): Promise<void> {
 	const from = draggingBlockIndex;
 	const targetIndex = dropTargetIndex;
 	const position = dropPosition;
+	const dragContainer = draggingBlockContainerEl;
 	resetBlockDrag();
-	if (!editorEl || targetIndex < 0 || !position) {
-		updateBlockRailForIndex(from);
+	if (!editorEl || !dragContainer || !editorEl.contains(dragContainer) || targetIndex < 0 || !position) {
+		updateBlockRailForIndex(from, dragContainer);
 		return;
 	}
 	if (targetIndex === from) {
-		updateBlockRailForIndex(from);
+		updateBlockRailForIndex(from, dragContainer);
 		return;
 	}
-	const blocks = topLevelBlocks();
+	const blocks = blocksForContainer(dragContainer);
 	const moved = blocks[from];
 	const target = blocks[targetIndex];
 	if (!moved || !target) {
-		updateBlockRailForIndex(from);
+		updateBlockRailForIndex(from, dragContainer);
 		return;
 	}
-	editorEl.insertBefore(moved, position === "before" ? target : target.nextSibling);
+	dragContainer.insertBefore(moved, position === "before" ? target : target.nextSibling);
 	refreshFromEditor();
-	updateBlockRailForIndex(blockIndexForNode(moved));
+	updateBlockRailForIndex(blockIndexForNode(moved), dragContainer);
 }
 
 function handleBlockDragEnd(): void {
@@ -3216,6 +3285,7 @@ function handleViewportChange(): void {
 	if (toolbarVisible) scheduleToolbarUpdate();
 	if (blockRailVisible && blockIndex >= 0) updateBlockRailForIndex(blockIndex);
 	if (blockInsertOpen) fitBlockInsertMenu();
+	if (blockMenuOpen) fitBlockMenu();
 	updateImageFabVisibility();
 }
 
@@ -3657,7 +3727,7 @@ onMount(() => {
 			{#if draggingBlockIndex >= 0 && dropTargetIndex >= 0 && dropPosition}
 				<div
 					class="block-drop-indicator"
-					style={`top:${dropIndicatorTop}px`}
+					style={`top:${dropIndicatorTop}px; left:${dropIndicatorLeft}px; right:${dropIndicatorRight}px`}
 					aria-hidden="true"
 				></div>
 			{/if}
@@ -3679,35 +3749,34 @@ onMount(() => {
 						aria-expanded={blockInsertOpen}
 						onclick={() => void openBlockInsertMenu()}>+</button
 					>
-					{#if !blockRailNested}
-						<button
-							type="button"
-							class="block-rail__btn block-rail__handle"
-							title={t.handleTitle}
-							aria-label={t.handleAria}
-							aria-expanded={blockMenuOpen}
-							draggable="true"
-							ondragstart={handleBlockDragStart}
-							ondragend={handleBlockDragEnd}
-							onclick={toggleBlockMenu}
-						>
-							<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true">
-								<circle cx="2.5" cy="3" r="1.25"></circle>
-								<circle cx="7.5" cy="3" r="1.25"></circle>
-								<circle cx="2.5" cy="8" r="1.25"></circle>
-								<circle cx="7.5" cy="8" r="1.25"></circle>
-								<circle cx="2.5" cy="13" r="1.25"></circle>
-								<circle cx="7.5" cy="13" r="1.25"></circle>
-							</svg>
-						</button>
-					{/if}
+					<button
+						type="button"
+						class="block-rail__btn block-rail__handle"
+						title={t.handleTitle}
+						aria-label={t.handleAria}
+						aria-expanded={blockMenuOpen}
+						draggable="true"
+						ondragstart={handleBlockDragStart}
+						ondragend={handleBlockDragEnd}
+						onclick={toggleBlockMenu}
+					>
+						<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true">
+							<circle cx="2.5" cy="3" r="1.25"></circle>
+							<circle cx="7.5" cy="3" r="1.25"></circle>
+							<circle cx="2.5" cy="8" r="1.25"></circle>
+							<circle cx="7.5" cy="8" r="1.25"></circle>
+							<circle cx="2.5" cy="13" r="1.25"></circle>
+							<circle cx="7.5" cy="13" r="1.25"></circle>
+						</svg>
+					</button>
 				</div>
 				{#if blockMenuOpen}
 					<div
 						class="block-rail__menu"
 						role="menu"
 						aria-label={t.menuAria}
-						style={`top:${blockRailTop + 34}px${blockRailNested ? `; left:${blockRailLeft + 34}px` : ""}`}
+						bind:this={blockMenuEl}
+						style={`top:${blockMenuTop ?? blockRailTop + 34}px${blockMenuLeft !== null ? `; left:${blockMenuLeft}px` : blockRailNested ? `; left:${blockRailLeft + 34}px` : ""}`}
 					>
 						<button
 							type="button"
