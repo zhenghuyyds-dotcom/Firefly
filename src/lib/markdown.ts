@@ -120,6 +120,10 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 		"span",
 		"a",
 		"img",
+		"details",
+		"summary",
+		"video",
+		"audio",
 		"figure",
 		"table",
 		"thead",
@@ -160,7 +164,7 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 		h5: ["style"],
 		h6: ["style"],
 		p: ["style"],
-		div: ["style"],
+		div: ["class", "style"],
 		blockquote: ["style"],
 		pre: ["style"],
 		code: ["class", "style"],
@@ -181,6 +185,20 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 		table: ["style"],
 		span: ["class", "style", "data-ff"],
 		mark: ["class", "style"],
+		details: ["class", "open", "style"],
+		summary: ["class", "style"],
+		video: [
+			"class",
+			"style",
+			"src",
+			"controls",
+			"preload",
+			"playsinline",
+			"poster",
+			"width",
+			"height",
+		],
+		audio: ["class", "style", "src", "controls", "preload"],
 		input: ["type", "checked", "disabled"],
 		th: ["align", "colspan", "rowspan", "style"],
 		td: ["align", "colspan", "rowspan", "style"],
@@ -198,11 +216,14 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 			"font-weight": [/^(normal|bold|bolder|lighter|[1-9]00)$/],
 			"font-style": [/^(normal|italic|oblique)$/],
 			"text-decoration": [/^(none|underline|line-through|underline line-through|line-through underline)$/],
+			"text-align": [/^(left|center|right|justify)$/],
 		},
 	},
 	allowedSchemes: ["http", "https", "mailto", "tel"],
 	allowedSchemesByTag: {
 		img: ["http", "https"],
+		video: ["http", "https"],
+		audio: ["http", "https"],
 		a: ["http", "https", "mailto", "tel"],
 	},
 	allowProtocolRelative: false,
@@ -213,6 +234,23 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
 		return !/^\/api\/media\/[a-f0-9]{24}$/.test(src) && !/^https?:\/\//i.test(src);
 	},
 	transformTags: {
+		div: (tagName, attribs) => {
+			const allowedClasses = new Set([
+				"diary-callout",
+				"notion-callout",
+				"diary-bookmark",
+				"diary-equation",
+				"diary-media-embed",
+				"diary-media-embed--audio",
+			]);
+			const classes = (attribs.class ?? "")
+				.split(/\s+/)
+				.filter((name) => allowedClasses.has(name));
+			const next: Record<string, string> = { ...attribs };
+			if (classes.length) next.class = classes.join(" ");
+			else delete next.class;
+			return { tagName, attribs: next };
+		},
 		a: (tagName, attribs) => {
 			const href = attribs.href ?? "";
 			if (/^https?:\/\//i.test(href)) {

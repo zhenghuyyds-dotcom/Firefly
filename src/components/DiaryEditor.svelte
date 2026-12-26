@@ -39,9 +39,42 @@ type PaletteKind = "none" | "ink" | "highlight" | "font";
 type BlockTag = "H1" | "H2" | "H3" | "P";
 type DropPosition = "before" | "after";
 type OutlineItem = { id: string; level: number; text: string };
+type InsertCommandGroup = "basic" | "advanced" | "media";
+type InsertUrlCommand = "video" | "audio" | "bookmark";
+type InsertCommandId =
+	| "text"
+	| "h1"
+	| "h2"
+	| "h3"
+	| "bullets"
+	| "numbers"
+	| "todo"
+	| "quote"
+	| "callout"
+	| "toggle"
+	| "code"
+	| "divider"
+	| "table"
+	| "equation"
+	| "date"
+	| "image"
+	| "file"
+	| InsertUrlCommand;
+type InsertCommandDef = {
+	id: InsertCommandId;
+	group: InsertCommandGroup;
+	icon: string;
+	label: string;
+	hint: string;
+	keywords: string;
+};
 const OUTLINE_HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6";
 const OUTLINE_WIDE_QUERY = "(min-width: 1320px)";
 const SAFE_FONT_FAMILY_RE = /^[A-Za-z0-9\s,'"-]+$/;
+const INSERT_URL_COMMANDS = new Set<InsertUrlCommand>(["video", "audio", "bookmark"]);
+const EXTRA_BLOCK_CONTENT_SELECTOR =
+	"video, audio, hr, table, details, .diary-callout, .diary-bookmark, .diary-equation, .diary-media-embed";
+const EDITOR_MEDIA_SELECTOR = `img[data-media-id], figure[data-attachment-id], ${EXTRA_BLOCK_CONTENT_SELECTOR}`;
 const AUTO_SAVE_DELAY_MS = 1000;
 const AUTO_SAVE_RETRY_MS = 6000;
 const MAX_IMAGE_INPUT_BYTES = 24 * 1024 * 1024;
@@ -64,6 +97,7 @@ const TOP_LEVEL_BLOCK_TAGS = new Set([
 	"HR",
 	"TABLE",
 	"FIGURE",
+	"DETAILS",
 ]);
 const REMOVABLE_EMPTY_BLOCK_TAGS = new Set([
 	"P",
@@ -219,6 +253,14 @@ let blockCount = $state(1);
 let blockRailTop = $state(0);
 let blockRailVisible = $state(false);
 let blockMenuOpen = $state(false);
+let blockInsertOpen = $state(false);
+let blockInsertQuery = $state("");
+let blockInsertActive = $state(0);
+let blockInsertUrlMode = $state<InsertUrlCommand | null>(null);
+let blockInsertUrl = $state("");
+let blockInsertError = $state("");
+let blockInsertSearchEl = $state<HTMLInputElement | null>(null);
+let blockInsertUrlEl = $state<HTMLInputElement | null>(null);
 let draggingBlockIndex = $state(-1);
 let dropTargetIndex = $state(-1);
 let dropPosition = $state<DropPosition | null>(null);
@@ -237,6 +279,8 @@ let formatState = $state({
 	block: "P" as BlockTag | string,
 	task: false,
 });
+let insertCommands = $derived(insertCommandDefs());
+let filteredInsertCommands = $derived(filterInsertCommands(insertCommands, blockInsertQuery));
 
 let savedRange: Range | null = null;
 let updateFrame: number | null = null;
@@ -398,6 +442,10 @@ function prepareEditorInputs(root: HTMLElement): void {
 		figure.className = "diary-attachment";
 		figure.setAttribute("contenteditable", "false");
 	});
+	root.querySelectorAll<HTMLMediaElement>("video, audio").forEach((media) => {
+		media.setAttribute("contenteditable", "false");
+		media.controls = true;
+	});
 	root.querySelectorAll<HTMLImageElement>("figure[data-media-id] img, img[data-media-id]").forEach((img) => {
 		img.draggable = false;
 	});
@@ -414,7 +462,7 @@ function readEditorText(): string {
 function readEditorHtml(): string {
 	if (!editorEl) return "";
 	const text = readEditorText();
-	const hasMedia = Boolean(editorEl.querySelector("img[data-media-id], figure[data-attachment-id]"));
+	const hasMedia = Boolean(editorEl.querySelector(EDITOR_MEDIA_SELECTOR));
 	if (!text.trim() && !hasMedia) return "";
 	return normalizeEditorHtml(editorEl);
 }
@@ -427,7 +475,7 @@ function refreshFromEditor(): void {
 	});
 	plainText = readEditorText();
 	contentHtml = readEditorHtml();
-	const hasMedia = Boolean(editorEl.querySelector("img[data-media-id], figure[data-attachment-id]"));
+	const hasMedia = Boolean(editorEl.querySelector(EDITOR_MEDIA_SELECTOR));
 	editorEl.dataset.empty = plainText.trim() || hasMedia ? "false" : "true";
 	if (selectedImageId && !editorEl.querySelector(`figure[data-media-id="${selectedImageId}"]`)) {
 		selectedImageId = null;
@@ -436,6 +484,7 @@ function refreshFromEditor(): void {
 	if (blockIndex >= blockCount) {
 		blockIndex = blockCount - 1;
 		blockMenuOpen = false;
+		closeBlockInsertMenu();
 	}
 	if (blockRailVisible && blockIndex >= 0) updateBlockRailForIndex(blockIndex);
 	refreshOutline();
@@ -995,15 +1044,416 @@ function blockIndexForNode(node: HTMLElement | null): number {
 	return topLevelBlocks().indexOf(node);
 }
 
+function insertCommandDefs(): InsertCommandDef[] {
+	return [
+		{ id: "text", group: "basic", icon: "T", label: t.insertText, hint: t.insertTextHint, keywords: "text paragraph p pn 文本 正文 段落" },
+		{ id: "h1", group: "basic", icon: "H1", label: t.insertHeading1, hint: t.insertHeading1Hint, keywords: "h1 heading title 一级 标题1" },
+		{ id: "h2", group: "basic", icon: "H2", label: t.insertHeading2, hint: t.insertHeading2Hint, keywords: "h2 heading title 二级 标题2" },
+		{ id: "h3", group: "basic", icon: "H3", label: t.insertHeading3, hint: t.insertHeading3Hint, keywords: "h3 heading title 三级 标题3" },
+		{ id: "bullets", group: "basic", icon: "•", label: t.insertBullets, hint: t.insertBulletsHint, keywords: "bullet list ul 列表 项目符号 无序" },
+		{ id: "numbers", group: "basic", icon: "1.", label: t.insertNumbers, hint: t.insertNumbersHint, keywords: "number list ol 编号 有序 步骤" },
+		{ id: "todo", group: "basic", icon: "☑", label: t.insertTodo, hint: t.insertTodoHint, keywords: "todo task checkbox 待办 任务 勾选" },
+		{ id: "quote", group: "basic", icon: "❝", label: t.insertQuote, hint: t.insertQuoteHint, keywords: "quote blockquote 引用" },
+		{ id: "callout", group: "basic", icon: "💡", label: t.insertCallout, hint: t.insertCalloutHint, keywords: "callout note tip 提示框 提示 强调" },
+		{ id: "toggle", group: "basic", icon: "▸", label: t.insertToggle, hint: t.insertToggleHint, keywords: "toggle details fold 折叠 展开" },
+		{ id: "code", group: "basic", icon: "</>", label: t.insertCode, hint: t.insertCodeHint, keywords: "code pre snippet 代码" },
+		{ id: "divider", group: "basic", icon: "—", label: t.insertDivider, hint: t.insertDividerHint, keywords: "divider hr line 分割线 分隔" },
+		{ id: "table", group: "advanced", icon: "▦", label: t.insertTable, hint: t.insertTableHint, keywords: "table grid 表格" },
+		{ id: "equation", group: "advanced", icon: "∑", label: t.insertEquation, hint: t.insertEquationHint, keywords: "equation math formula latex 公式" },
+		{ id: "date", group: "advanced", icon: "📅", label: t.insertDate, hint: t.insertDateHint, keywords: "date today 日期 今天" },
+		{ id: "image", group: "media", icon: "🖼", label: t.insertImage, hint: t.insertImageHint, keywords: "image picture photo 图片 照片" },
+		{ id: "file", group: "media", icon: "📎", label: t.insertFile, hint: t.insertFileHint, keywords: "file attachment upload 文件 附件" },
+		{ id: "video", group: "media", icon: "▶", label: t.insertVideo, hint: t.insertVideoHint, keywords: "video mp4 embed 视频" },
+		{ id: "audio", group: "media", icon: "♪", label: t.insertAudio, hint: t.insertAudioHint, keywords: "audio music mp3 音频 音乐" },
+		{ id: "bookmark", group: "media", icon: "🔖", label: t.insertBookmark, hint: t.insertBookmarkHint, keywords: "bookmark link url 书签 链接 网页" },
+	];
+}
+
+function filterInsertCommands(commands: InsertCommandDef[], query: string): InsertCommandDef[] {
+	const normalized = query.trim().toLowerCase();
+	if (!normalized) return commands;
+	return commands
+		.map((command, index) => {
+			const label = command.label.toLowerCase();
+			const hint = command.hint.toLowerCase();
+			const keywords = command.keywords.toLowerCase();
+			let score = -1;
+			if (label === normalized) score = 0;
+			else if (label.startsWith(normalized)) score = 1;
+			else if (label.includes(normalized)) score = 2;
+			else if (hint.includes(normalized)) score = 3;
+			else if (keywords.includes(normalized)) score = 4;
+			return { command, index, score };
+		})
+		.filter((entry) => entry.score >= 0)
+		.sort((a, b) => a.score - b.score || a.index - b.index)
+		.map((entry) => entry.command);
+}
+
+function insertGroupLabel(group: InsertCommandGroup): string {
+	if (group === "basic") return t.insertGroupBasic;
+	if (group === "advanced") return t.insertGroupAdvanced;
+	return t.insertGroupMedia;
+}
+
+function insertUrlTitle(mode: InsertUrlCommand): string {
+	if (mode === "video") return t.insertUrlTitleVideo;
+	if (mode === "audio") return t.insertUrlTitleAudio;
+	return t.insertUrlTitleBookmark;
+}
+
+function insertUrlPlaceholder(mode: InsertUrlCommand): string {
+	if (mode === "video") return t.insertUrlPlaceholderVideo;
+	if (mode === "audio") return t.insertUrlPlaceholderAudio;
+	return t.insertUrlPlaceholderBookmark;
+}
+
+function resetBlockInsertState(): void {
+	blockInsertOpen = false;
+	blockInsertQuery = "";
+	blockInsertActive = 0;
+	blockInsertUrlMode = null;
+	blockInsertUrl = "";
+	blockInsertError = "";
+}
+
+function closeBlockInsertMenu(restoreFocus = false): void {
+	const wasOpen = blockInsertOpen;
+	resetBlockInsertState();
+	if (restoreFocus && wasOpen && editorEl) {
+		const blocks = topLevelBlocks();
+		const target = blocks[blockIndex] ?? blocks[0];
+		if (target) placeCaretAtEnd(target);
+	}
+}
+
+async function openBlockInsertMenu(): Promise<void> {
+	if (!editorEl || blockIndex < 0 || draggingBlockIndex >= 0) return;
+	blockMenuOpen = false;
+	resetBlockInsertState();
+	blockInsertOpen = true;
+	folderMenuOpen = false;
+	paperMenuOpen = false;
+	closeWeatherMenu();
+	await tick();
+	blockInsertSearchEl?.focus({ preventScroll: true });
+}
+
+async function backToInsertList(): Promise<void> {
+	blockInsertUrlMode = null;
+	blockInsertUrl = "";
+	blockInsertError = "";
+	await tick();
+	blockInsertSearchEl?.focus({ preventScroll: true });
+}
+
+function handleInsertSearchInput(): void {
+	blockInsertActive = 0;
+}
+
+function scrollInsertActiveIntoView(): void {
+	void tick().then(() => {
+		const active = filteredInsertCommands[blockInsertActive];
+		if (!active) return;
+		document.getElementById(`insert-command-${active.id}`)?.scrollIntoView({ block: "nearest" });
+	});
+}
+
+function moveInsertActive(delta: number): void {
+	const length = filteredInsertCommands.length;
+	if (!length) return;
+	blockInsertActive = (blockInsertActive + delta + length) % length;
+	scrollInsertActiveIntoView();
+}
+
+function handleInsertSearchKeydown(event: KeyboardEvent): void {
+	if (event.key === "ArrowDown") {
+		event.preventDefault();
+		moveInsertActive(1);
+		return;
+	}
+	if (event.key === "ArrowUp") {
+		event.preventDefault();
+		moveInsertActive(-1);
+		return;
+	}
+	if (event.key === "Enter") {
+		event.preventDefault();
+		const active = filteredInsertCommands[blockInsertActive];
+		if (active) void runInsertCommand(active.id);
+	}
+}
+
+function createEditorBlock(html: string): HTMLElement {
+	const template = document.createElement("template");
+	template.innerHTML = html;
+	const element = template.content.firstElementChild;
+	if (element instanceof HTMLElement) return element;
+	const paragraph = document.createElement("p");
+	paragraph.innerHTML = "<br>";
+	return paragraph;
+}
+
+function insertBlockAfterActive(
+	element: HTMLElement,
+	options: { caretTarget?: HTMLElement | null; appendParagraph?: boolean } = {},
+): HTMLElement | null {
+	if (!editorEl) return null;
+	const blocks = topLevelBlocks();
+	const current = blocks[blockIndex] ?? blocks[blocks.length - 1];
+	if (current && current.parentElement === editorEl) current.after(element);
+	else editorEl.appendChild(element);
+	let trailing: HTMLElement | null = null;
+	if (options.appendParagraph) {
+		trailing = document.createElement("p");
+		trailing.innerHTML = "<br>";
+		element.after(trailing);
+	}
+	const newIndex = blockIndexForNode(element);
+	if (newIndex >= 0) blockIndex = newIndex;
+	refreshFromEditor();
+	const focusTarget = options.caretTarget ?? trailing ?? element;
+	placeCaretAtEnd(focusTarget);
+	window.setTimeout(() => {
+		const currentIndex = blockIndexForNode(element);
+		if (currentIndex >= 0) updateBlockRailForIndex(currentIndex);
+	}, 0);
+	return element;
+}
+
+function buildInsertTable(): HTMLElement {
+	const table = document.createElement("table");
+	const body = document.createElement("tbody");
+	const headerRow = document.createElement("tr");
+	for (let column = 0; column < 3; column += 1) {
+		const cell = document.createElement("th");
+		cell.innerHTML = "<br>";
+		headerRow.appendChild(cell);
+	}
+	body.appendChild(headerRow);
+	for (let row = 0; row < 2; row += 1) {
+		const tr = document.createElement("tr");
+		for (let column = 0; column < 3; column += 1) {
+			const cell = document.createElement("td");
+			cell.innerHTML = "<br>";
+			tr.appendChild(cell);
+		}
+		body.appendChild(tr);
+	}
+	table.appendChild(body);
+	return table;
+}
+
+function normalizeInsertUrl(raw: string): string | null {
+	const value = raw.trim();
+	if (!value) return null;
+	try {
+		const url = new URL(value);
+		if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+		return url.toString();
+	} catch {
+		return null;
+	}
+}
+
+function buildMediaEmbed(kind: "video" | "audio", url: string): HTMLElement {
+	const wrapper = document.createElement("div");
+	wrapper.className = kind === "audio" ? "diary-media-embed diary-media-embed--audio" : "diary-media-embed";
+	const media = document.createElement(kind);
+	media.src = url;
+	media.controls = true;
+	media.preload = "metadata";
+	media.setAttribute("contenteditable", "false");
+	if (kind === "video") media.setAttribute("playsinline", "");
+	wrapper.appendChild(media);
+	return wrapper;
+}
+
+function buildBookmark(url: string): HTMLElement {
+	const wrapper = document.createElement("div");
+	wrapper.className = "diary-bookmark";
+	const link = document.createElement("a");
+	link.href = url;
+	link.target = "_blank";
+	link.rel = "noopener noreferrer nofollow";
+	const parsed = new URL(url);
+	const path = `${parsed.pathname}${parsed.search}`.replace(/\/$/, "");
+	const display = `${parsed.host}${path.length > 1 ? path.slice(0, 56) + (path.length > 56 ? "…" : "") : ""}`;
+	link.textContent = display;
+	wrapper.appendChild(link);
+	return wrapper;
+}
+
+function insertTodayDate(): void {
+	const formatted = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "zh-CN", {
+		year: "numeric",
+		month: "long",
+		day: "numeric",
+	}).format(new Date());
+	const paragraph = document.createElement("p");
+	paragraph.textContent = formatted;
+	insertBlockAfterActive(paragraph);
+}
+
+async function runInsertCommand(id: InsertCommandId): Promise<void> {
+	if (INSERT_URL_COMMANDS.has(id as InsertUrlCommand)) {
+		blockInsertUrlMode = id as InsertUrlCommand;
+		blockInsertUrl = "";
+		blockInsertError = "";
+		await tick();
+		blockInsertUrlEl?.focus({ preventScroll: true });
+		return;
+	}
+	if (id === "image" || id === "file") {
+		const anchor = topLevelBlocks()[blockIndex] ?? null;
+		imageTargetRange = null;
+		imageAnchorBlock = anchor;
+		closeBlockInsertMenu();
+		if (id === "image") {
+			if (!imageBusy) fileInputEl?.click();
+		} else if (!attachmentBusy) {
+			attachmentInputEl?.click();
+		}
+		return;
+	}
+	closeBlockInsertMenu();
+	switch (id) {
+		case "text":
+			insertBlockAfterActive(createEditorBlock("<p><br></p>"));
+			break;
+		case "h1":
+			insertBlockAfterActive(createEditorBlock("<h1><br></h1>"));
+			break;
+		case "h2":
+			insertBlockAfterActive(createEditorBlock("<h2><br></h2>"));
+			break;
+		case "h3":
+			insertBlockAfterActive(createEditorBlock("<h3><br></h3>"));
+			break;
+		case "bullets":
+			insertBlockAfterActive(createEditorBlock("<ul><li><br></li></ul>"), {
+				caretTarget: null,
+			});
+			{
+				const list = editorEl?.querySelector<HTMLElement>(":scope > ul:last-of-type");
+				const item = list?.lastElementChild as HTMLElement | null;
+				if (item) placeCaretAtEnd(item);
+			}
+			break;
+		case "numbers":
+			insertBlockAfterActive(createEditorBlock("<ol><li><br></li></ol>"));
+			{
+				const lists = editorEl?.querySelectorAll<HTMLElement>(":scope > ol");
+				const list = lists?.[lists.length - 1];
+				const item = list?.lastElementChild as HTMLElement | null;
+				if (item) placeCaretAtEnd(item);
+			}
+			break;
+		case "todo": {
+			const list = createEditorBlock(
+				'<ul class="contains-task-list"><li class="task-list-item"><input type="checkbox"><span><br></span></li></ul>',
+			);
+			const span = list.querySelector<HTMLElement>("li > span");
+			insertBlockAfterActive(list, { caretTarget: span });
+			break;
+		}
+		case "quote":
+			insertBlockAfterActive(createEditorBlock("<blockquote><br></blockquote>"));
+			break;
+		case "callout": {
+			const callout = createEditorBlock(
+				'<div class="diary-callout"><span class="diary-callout__icon">💡</span><span class="diary-callout__content"><br></span></div>',
+			);
+			insertBlockAfterActive(callout, {
+				caretTarget: callout.querySelector<HTMLElement>(".diary-callout__content"),
+				appendParagraph: true,
+			});
+			break;
+		}
+		case "toggle": {
+			const toggle = document.createElement("details");
+			toggle.className = "diary-toggle";
+			toggle.open = true;
+			const summary = document.createElement("summary");
+			summary.textContent = t.insertToggleDefault;
+			const body = document.createElement("div");
+			body.innerHTML = "<br>";
+			toggle.append(summary, body);
+			insertBlockAfterActive(toggle, { caretTarget: body, appendParagraph: true });
+			break;
+		}
+		case "code": {
+			const pre = createEditorBlock("<pre><code><br></code></pre>");
+			insertBlockAfterActive(pre, { caretTarget: pre.querySelector("code") });
+			break;
+		}
+		case "divider": {
+			const divider = document.createElement("hr");
+			insertBlockAfterActive(divider, { appendParagraph: true });
+			break;
+		}
+		case "table": {
+			const table = buildInsertTable();
+			insertBlockAfterActive(table, {
+				caretTarget: table.querySelector<HTMLElement>("th"),
+				appendParagraph: true,
+			});
+			break;
+		}
+		case "equation": {
+			const equation = createEditorBlock('<div class="diary-equation"><br></div>');
+			insertBlockAfterActive(equation, { caretTarget: equation, appendParagraph: true });
+			break;
+		}
+		case "date":
+			insertTodayDate();
+			break;
+	}
+}
+
+async function submitBlockInsertUrl(event: Event): Promise<void> {
+	event.preventDefault();
+	const mode = blockInsertUrlMode;
+	if (!mode) return;
+	const url = normalizeInsertUrl(blockInsertUrl);
+	if (!url) {
+		blockInsertError = t.insertUrlInvalid;
+		return;
+	}
+	closeBlockInsertMenu();
+	if (mode === "bookmark") {
+		insertBlockAfterActive(buildBookmark(url), { appendParagraph: true });
+		return;
+	}
+	insertBlockAfterActive(buildMediaEmbed(mode, url), { appendParagraph: true });
+}
+
+function duplicateActiveBlock(): void {
+	if (!editorEl || blockIndex < 0) return;
+	const node = topLevelBlocks()[blockIndex];
+	if (!node) return;
+	const clone = node.cloneNode(true) as HTMLElement;
+	node.after(clone);
+	blockMenuOpen = false;
+	closeBlockInsertMenu();
+	refreshFromEditor();
+	updateBlockRailForIndex(blockIndexForNode(clone));
+	placeCaretAtEnd(clone);
+}
+
 function updateBlockRailForIndex(index: number): void {
 	if (!paneEl || draggingBlockIndex >= 0) return;
 	const blocks = topLevelBlocks();
 	if (index < 0 || index >= blocks.length) {
 		blockRailVisible = false;
 		blockMenuOpen = false;
+		closeBlockInsertMenu();
 		return;
 	}
-	if (index !== blockIndex) blockMenuOpen = false;
+	if (index !== blockIndex) {
+		blockMenuOpen = false;
+		closeBlockInsertMenu();
+	}
 	blockIndex = index;
 	const paneRect = paneEl.getBoundingClientRect();
 	const blockRect = blocks[index].getBoundingClientRect();
@@ -1032,10 +1482,11 @@ function showBlockRailForNode(node: Node | null): void {
 }
 
 function hideBlockRailIfIdle(): void {
-	if (draggingBlockIndex >= 0 || blockMenuOpen) return;
+	if (draggingBlockIndex >= 0 || blockMenuOpen || blockInsertOpen) return;
 	if (document.activeElement !== editorEl) {
 		blockRailVisible = false;
 		blockMenuOpen = false;
+		closeBlockInsertMenu();
 	}
 }
 
@@ -1186,6 +1637,7 @@ function handlePaneMouseDown(event: MouseEvent): void {
 	const target = event.target instanceof Element ? event.target : null;
 	if (target?.closest(".block-rail, .block-rail__menu")) return;
 	blockMenuOpen = false;
+	closeBlockInsertMenu();
 	if (target && editorEl?.contains(target)) showBlockRailForNode(target);
 }
 
@@ -1213,12 +1665,16 @@ function handleDocumentPointerDown(event: PointerEvent): void {
 	if (blockMenuOpen && !target?.closest(".block-rail, .block-rail__menu")) {
 		blockMenuOpen = false;
 	}
+	if (blockInsertOpen && !target?.closest(".block-rail, .block-rail__menu")) {
+		closeBlockInsertMenu();
+	}
 	if (outlineOpen && !outlineWide && !target?.closest(".editor-outline, .outline-fab")) {
 		outlineOpen = false;
 	}
 	if (!target?.closest(".editor-pane--write") && draggingBlockIndex < 0) {
 		blockRailVisible = false;
 		blockMenuOpen = false;
+		closeBlockInsertMenu();
 	}
 }
 
@@ -1232,6 +1688,7 @@ async function openFolderMenu(focus: "selected" | "first" | "last" = "selected")
 	folderMenuOpen = true;
 	paperMenuOpen = false;
 	blockMenuOpen = false;
+	closeBlockInsertMenu();
 	closeWeatherMenu();
 	await tick();
 	const items = folderMenuItems();
@@ -1298,12 +1755,14 @@ function togglePaperMenu(): void {
 	if (paperMenuOpen) {
 		folderMenuOpen = false;
 		blockMenuOpen = false;
+		closeBlockInsertMenu();
 		closeWeatherMenu();
 	}
 }
 
 function toggleBlockMenu(): void {
 	if (blockIndex < 0 || draggingBlockIndex >= 0) return;
+	closeBlockInsertMenu();
 	blockMenuOpen = !blockMenuOpen;
 	if (blockMenuOpen) {
 		folderMenuOpen = false;
@@ -1326,6 +1785,7 @@ function openWeatherMenu(focus: "none" | "selected" | "first" | "last" = "none")
 	paperMenuOpen = false;
 	folderMenuOpen = false;
 	blockMenuOpen = false;
+	closeBlockInsertMenu();
 	let index = options.findIndex((option) => option === weather);
 	if (focus === "none") index = -1;
 	else if (focus === "last") index = options.length - 1;
@@ -1424,6 +1884,7 @@ function moveActiveBlock(delta: number): void {
 	refreshFromEditor();
 	const nextIndex = blockIndexForNode(node);
 	blockMenuOpen = false;
+	closeBlockInsertMenu();
 	updateBlockRailForIndex(nextIndex);
 }
 
@@ -1433,6 +1894,7 @@ function deleteActiveBlock(): void {
 	const node = blocks[blockIndex];
 	if (!node) return;
 	blockMenuOpen = false;
+	closeBlockInsertMenu();
 	if (blocks.length <= 1) {
 		editorEl.innerHTML = "<p><br></p>";
 		refreshFromEditor();
@@ -1459,6 +1921,7 @@ function insertParagraphAfterActive(): void {
 	paragraph.innerHTML = "<br>";
 	current.after(paragraph);
 	blockMenuOpen = false;
+	closeBlockInsertMenu();
 	placeCaretAtEnd(paragraph);
 	refreshFromEditor();
 	updateBlockRailForIndex(blockIndexForNode(paragraph));
@@ -1471,6 +1934,7 @@ function handleBlockDragStart(event: DragEvent): void {
 	}
 	draggingBlockIndex = blockIndex;
 	blockMenuOpen = false;
+	closeBlockInsertMenu();
 	dropTargetIndex = -1;
 	dropPosition = null;
 	if (event.dataTransfer) {
@@ -1985,7 +2449,12 @@ function handleEmptyBlockBackspace(event: KeyboardEvent): boolean {
 	const block = closestTopLevelBlock(selection.anchorNode);
 	if (!block) return false;
 	const text = (block.textContent || "").replace(/[\u200b\u00a0]/g, " ").trim();
-	if (text || block.querySelector("img,input,hr,table,pre,figure")) return false;
+	if (
+		text ||
+		block.querySelector(`img, input, pre, figure, ${EXTRA_BLOCK_CONTENT_SELECTOR}`)
+	) {
+		return false;
+	}
 	const blocks = topLevelBlocks();
 	if (blocks.length <= 1) return false;
 	event.preventDefault();
@@ -2005,6 +2474,29 @@ function handleEmptyBlockBackspace(event: KeyboardEvent): boolean {
 }
 
 function handleEditorKeydown(event: KeyboardEvent): void {
+	if (
+		event.key === "/" &&
+		!event.ctrlKey &&
+		!event.metaKey &&
+		!event.altKey &&
+		!event.isComposing
+	) {
+		const selection = window.getSelection();
+		const block = selection?.isCollapsed
+			? closestTopLevelBlock(selection.anchorNode)
+			: null;
+		if (
+			block &&
+			["P", "H1", "H2", "H3", "H4", "H5", "H6"].includes(block.tagName) &&
+			!nodeHasVisibleContent(block)
+		) {
+			event.preventDefault();
+			const index = blockIndexForNode(block);
+			if (index >= 0) updateBlockRailForIndex(index);
+			void openBlockInsertMenu();
+			return;
+		}
+	}
 	if (handleEmptyBlockBackspace(event)) return;
 	if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
 	const target = event.target as HTMLElement | null;
@@ -2325,6 +2817,10 @@ function handleKeydown(event: KeyboardEvent): void {
 	}
 	if (event.key === "Escape" && blockMenuOpen) {
 		blockMenuOpen = false;
+	}
+	if (event.key === "Escape" && blockInsertOpen) {
+		closeBlockInsertMenu(true);
+		return;
 	}
 	if (event.key === "Escape" && selectedImageId) {
 		resetSelectedImage();
@@ -2797,6 +3293,7 @@ onMount(() => {
 				<div
 					class="block-rail"
 					class:block-rail--active={blockMenuOpen}
+					class:block-rail--insert-open={blockInsertOpen}
 					style={`top:${blockRailTop}px`}
 				>
 					<button
@@ -2804,7 +3301,9 @@ onMount(() => {
 						class="block-rail__btn block-rail__add"
 						title={t.addBlockTitle}
 						aria-label={t.addBlockAria}
-						onclick={insertParagraphAfterActive}>+</button
+						aria-haspopup="dialog"
+						aria-expanded={blockInsertOpen}
+						onclick={() => void openBlockInsertMenu()}>+</button
 					>
 					<button
 						type="button"
@@ -2846,12 +3345,122 @@ onMount(() => {
 							disabled={blockIndex >= blockCount - 1}
 							onclick={() => moveActiveBlock(1)}>{t.moveDown}</button
 						>
+						<button type="button" role="menuitem" onclick={duplicateActiveBlock}>{t.duplicateBlock}</button>
 						<button
 							type="button"
 							role="menuitem"
 							class="block-rail__menu-danger"
 							onclick={deleteActiveBlock}>{t.deleteBlock}</button
 						>
+					</div>
+				{/if}
+				{#if blockInsertOpen}
+					<div
+						class="block-rail__menu block-command-menu"
+						role="dialog"
+						aria-label={t.insertMenuAria}
+						style={`top:${blockRailTop + 34}px`}
+					>
+						{#if blockInsertUrlMode}
+							<form class="block-command-url" onsubmit={submitBlockInsertUrl}>
+								<div class="block-command-url__head">
+									<button
+										type="button"
+										class="block-command-url__back"
+										aria-label={t.insertBack}
+										title={t.insertBack}
+										onclick={() => void backToInsertList()}
+									>←</button>
+									<strong>{insertUrlTitle(blockInsertUrlMode)}</strong>
+									<button
+										type="button"
+										class="block-command-url__close"
+										aria-label={t.insertClose}
+										title={t.insertClose}
+										onclick={() => closeBlockInsertMenu(true)}
+									>×</button>
+								</div>
+								<input
+									bind:this={blockInsertUrlEl}
+									class="block-command-url__input"
+									type="url"
+									inputmode="url"
+									autocomplete="off"
+									spellcheck="false"
+									bind:value={blockInsertUrl}
+									placeholder={insertUrlPlaceholder(blockInsertUrlMode)}
+									aria-label={insertUrlTitle(blockInsertUrlMode)}
+									oninput={() => {
+										blockInsertError = "";
+									}}
+								/>
+								{#if blockInsertError}
+									<p class="block-command-url__error" role="alert">{blockInsertError}</p>
+								{/if}
+								<p class="block-command-url__hint">{t.insertUrlHint}</p>
+								<button type="submit" class="block-command-url__submit">{t.insertUrlConfirm}</button>
+							</form>
+						{:else}
+							<div class="block-command-search">
+								<span class="block-command-search__icon" aria-hidden="true">⌕</span>
+								<input
+									bind:this={blockInsertSearchEl}
+									class="block-command-search__input"
+									type="text"
+									role="combobox"
+									aria-label={t.insertSearchAria}
+									aria-expanded="true"
+									aria-controls="insert-command-list"
+									aria-autocomplete="list"
+									aria-activedescendant={filteredInsertCommands[blockInsertActive]
+										? `insert-command-${filteredInsertCommands[blockInsertActive].id}`
+										: undefined}
+									autocomplete="off"
+									spellcheck="false"
+									placeholder={t.insertSearchPlaceholder}
+									bind:value={blockInsertQuery}
+									oninput={handleInsertSearchInput}
+									onkeydown={handleInsertSearchKeydown}
+								/>
+							</div>
+							<div
+								id="insert-command-list"
+								class="block-command-list"
+								role="listbox"
+								aria-label={t.insertSearchAria}
+							>
+								{#if filteredInsertCommands.length}
+									{#each filteredInsertCommands as command, index (command.id)}
+										{#if index === 0 || filteredInsertCommands[index - 1].group !== command.group}
+											<div class="block-command-group" role="presentation">
+												{insertGroupLabel(command.group)}
+											</div>
+										{/if}
+										<button
+											id={`insert-command-${command.id}`}
+											type="button"
+											class="block-command-item"
+											class:block-command-item--active={index === blockInsertActive}
+											role="option"
+											aria-selected={index === blockInsertActive}
+											onmouseenter={() => {
+												blockInsertActive = index;
+											}}
+											onclick={() => void runInsertCommand(command.id)}
+										>
+											<span class="block-command-item__icon" aria-hidden="true">{command.icon}</span>
+											<span class="block-command-item__copy">
+												<span class="block-command-item__label">{command.label}</span>
+												<span class="block-command-item__hint">{command.hint}</span>
+											</span>
+										</button>
+									{/each}
+								{:else}
+									<div class="block-command-empty">{t.insertEmpty}</div>
+								{/if}
+							</div>
+							<div class="block-command-foot">{t.insertFoot}</div>
+						{/if}
 					</div>
 				{/if}
 			{/if}
