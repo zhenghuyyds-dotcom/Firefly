@@ -798,34 +798,9 @@ async function handleAttachmentDownload(
 	anchor.classList.add("is-downloading");
 	anchor.setAttribute("aria-busy", "true");
 	try {
-		// Prefer the File System Access API in Chromium/WebView2: the user picks
-		// where to save and the page writes the bytes directly. This avoids the
-		// embedded WebView2 download manager, which can fail with FILE_FAILED when
-		// its default download target is an existing file. Call the picker before
-		// fetching so it still has a fresh user gesture; fall back to a Blob link
-		// on browsers without this API.
-		const picker = (window as Window & {
-			showSaveFilePicker?: (options?: {
-				suggestedName?: string;
-				startIn?: string;
-			}) => Promise<{
-				createWritable: () => Promise<{
-					write: (data: Blob) => Promise<void>;
-					close: () => Promise<void>;
-					abort?: () => Promise<void>;
-				}>;
-			}>;
-		}).showSaveFilePicker;
-		let fileHandle: Awaited<ReturnType<NonNullable<typeof picker>>> | null = null;
-		if (typeof picker === "function") {
-			try {
-				fileHandle = await picker.call(window, { suggestedName: name, startIn: "downloads" });
-			} catch (error) {
-				// Closing the save dialog is a normal choice, not a failed download.
-				if (error instanceof DOMException && error.name === "AbortError") return;
-				fileHandle = null;
-			}
-		}
+		// Fetch the attachment and download it through an object URL. This keeps
+		// embedded WebViews from navigating to the API URL, and lets the Windows
+		// shell resolve name collisions before the download manager starts.
 		const response = await fetch(`/api/attachments/${id}`, {
 			credentials: "same-origin",
 			cache: "no-store",
@@ -833,22 +808,6 @@ async function handleAttachmentDownload(
 		if (!response.ok) throw new Error(t.attachmentDownloadFailed);
 		const blob = await response.blob();
 		if (!blob.size) throw new Error(t.attachmentDownloadFailed);
-		if (fileHandle) {
-			const writable = await fileHandle.createWritable();
-			try {
-				await writable.write(blob);
-				await writable.close();
-			} catch (error) {
-				try {
-					await writable.abort?.();
-				} catch {
-					/* ignore abort errors */
-				}
-				throw error;
-			}
-			saveMessage = { kind: "success", text: t.attachmentSaved };
-			return;
-		}
 		const objectUrl = URL.createObjectURL(blob);
 		const trigger = document.createElement("a");
 		trigger.href = objectUrl;
